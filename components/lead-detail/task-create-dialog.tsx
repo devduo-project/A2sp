@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime, type Communication, type StoredFile, type TaskMeta, type TaskRecurrence, type TaskSource } from "@/lib/lead-details"
 import { taskPriorities } from "@/lib/task-priorities"
 
@@ -25,7 +24,6 @@ type Frequency = TaskRecurrence["frequency"]
 
 type TaskFormState = {
   title: string
-  description: string
   dueDate: string
   priority: string
   executor: string
@@ -56,7 +54,6 @@ export function TaskCreateDialog({
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [form, setForm] = useState<TaskFormState>(() => ({
     title: "",
-    description: "",
     dueDate: "",
     priority: "Средний",
     executor: lead.owner || "",
@@ -158,7 +155,7 @@ export function TaskCreateDialog({
     setError("")
     setPending(true)
     try {
-      const { id } = await createLeadTask({ leadId: lead.id, title: form.title, description: form.description, dueDate: form.dueDate, owner: form.executor, priority: form.priority })
+      const { id } = await createLeadTask({ leadId: lead.id, title: form.title, description: "", dueDate: form.dueDate, owner: form.executor, priority: form.priority })
       const source: TaskSource | undefined = form.sourceType && form.sourceId !== NO_SOURCE
         ? { type: form.sourceType, id: form.sourceId }
         : undefined
@@ -263,10 +260,6 @@ export function TaskCreateDialog({
           <label className="task-create-field">
             <span className="task-create-label">Название задачи <span aria-hidden="true">*</span></span>
             <Input value={form.title} maxLength={200} onChange={(event) => updateForm({ title: event.target.value })} aria-invalid={Boolean(error && !form.title.trim())} />
-          </label>
-          <label className="task-create-field">
-            <span className="task-create-label">Описание задачи</span>
-            <Textarea rows={3} value={form.description} maxLength={2000} onChange={(event) => updateForm({ description: event.target.value })} />
           </label>
 
           <section className="task-create-attachments" aria-label="Вложения">
