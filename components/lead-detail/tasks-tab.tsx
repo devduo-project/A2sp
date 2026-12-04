@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import type { Lead } from "@/components/lead-card"
 import type { SaveLead } from "@/components/lead-detail/use-lead-save"
 import { formatDateTime, taskStatuses, type TaskStatus } from "@/lib/lead-details"
+import { qualificationTaskTitle, type QualificationTask } from "@/lib/qualification-task"
 
 export function TasksTab({
   lead,
@@ -19,6 +20,8 @@ export function TasksTab({
   focusId,
   onCreate,
   onOpenCommunication,
+  systemTask,
+  onOpenSystemTask,
 }: {
   lead: Lead
   tasks: LeadTaskRow[]
@@ -28,6 +31,8 @@ export function TasksTab({
   focusId?: number
   onCreate: () => void
   onOpenCommunication: (id: string) => void
+  systemTask?: QualificationTask
+  onOpenSystemTask: () => void
 }) {
   const taskMeta = lead.details?.taskMeta ?? {}
   const communications = lead.details?.communications ?? []
@@ -49,12 +54,20 @@ export function TasksTab({
         <h3 id="ld-tasks-title">Задачи по лиду</h3>
         <Button type="button" size="sm" onClick={onCreate}><Plus data-icon="inline-start" />Новая задача</Button>
       </header>
+      {systemTask && (
+        <button type="button" className="ld-system-task" onClick={onOpenSystemTask} aria-label={`Открыть системную задачу: ${qualificationTaskTitle}`}>
+          <span className="ld-system-task-mark" aria-hidden="true">S</span>
+          <span className="ld-system-task-main"><strong>{qualificationTaskTitle}</strong><span>{systemTask.qualification ? `Квалификация: ${systemTask.qualification}` : "Требуется квалификация нового лида"}</span></span>
+          <Badge className="system-task-badge">Системная задача</Badge>
+          <Badge variant={systemTask.status === "Выполнена" ? "secondary" : "outline"}>{systemTask.status}</Badge>
+        </button>
+      )}
       {loading ? (
         <p className="ld-empty-text">Загрузка задач…</p>
       ) : failed ? (
         <p role="alert" className="ld-error">Не удалось загрузить задачи</p>
       ) : tasks.length === 0 ? (
-        <div className="ld-empty-block"><p>По этому лиду пока нет задач</p></div>
+        systemTask ? <p className="ld-empty-text">Обычных задач пока нет</p> : <div className="ld-empty-block"><p>По этому лиду пока нет задач</p></div>
       ) : (
         <div className="ld-table-scroll">
           <table className="ld-table">

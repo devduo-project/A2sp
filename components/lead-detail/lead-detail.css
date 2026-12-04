@@ -207,3 +207,76 @@
 .ld-history-change { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .ld-history-change s { color: var(--muted-foreground); }
 .ld-history-change svg { width: 14px; height: 14px; }
+
+.system-task-badge { border-color: color-mix(in oklab, var(--ring) 32%, transparent); background: color-mix(in oklab, var(--ring) 12%, white); color: var(--ring); font-weight: 700; }
+.ld-system-task { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px solid color-mix(in oklab, var(--ring) 24%, var(--border)); border-radius: 12px; background: color-mix(in oklab, var(--ring) 5%, white); color: var(--primary); text-align: left; cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.ld-system-task:hover { border-color: color-mix(in oklab, var(--ring) 52%, var(--border)); background: color-mix(in oklab, var(--ring) 9%, white); transform: translateY(-1px); }
+.ld-system-task-mark { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: color-mix(in oklab, var(--ring) 14%, white); color: var(--ring); font-size: 14px; font-weight: 800; }
+.ld-system-task-main { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.ld-system-task-main strong { font-size: 14px; }
+.ld-system-task-main > span { color: var(--muted-foreground); font-size: 12px; }
+.qualification-dialog { display: flex; flex-direction: column; gap: 14px; width: min(780px, calc(100vw - 24px)); max-width: 780px; max-height: min(92vh, 920px); overflow: auto; padding: 24px; }
+.qualification-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-right: 24px; }
+.qualification-dialog-heading h2 { color: var(--primary); font-size: 21px; }
+.qualification-dialog-heading p { margin: 5px 0 0; color: var(--muted-foreground); font-size: 13px; }
+.qualification-form { display: flex; flex-direction: column; gap: 18px; }
+.qualification-section { display: flex; flex-direction: column; gap: 9px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.qualification-section h3 { margin: 0; color: var(--primary); font-size: 14px; font-weight: 700; }
+.qualification-assignee { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 6px 10px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--background); color: var(--primary); text-align: left; cursor: pointer; }
+.qualification-assignee > svg { width: 17px; height: 17px; color: var(--muted-foreground); }
+.qualification-assignee-value { display: inline-flex; align-items: center; gap: 8px; }
+.qualification-chevron { margin-left: auto; color: var(--muted-foreground); font-size: 12px; }
+.qualification-choice-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.qualification-choice, .qualification-action-choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in oklab, var(--background) 76%, var(--accent)); color: var(--primary); font-size: 13px; text-align: left; cursor: pointer; transition: background .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.qualification-choice:hover, .qualification-action-choice:hover { border-color: color-mix(in oklab, var(--ring) 45%, var(--border)); }
+.qualification-choice[data-selected="true"], .qualification-action-choice[data-selected="true"] { border-color: var(--ring); background: color-mix(in oklab, var(--ring) 10%, white); box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 13%, transparent); }
+.qualification-choice svg, .qualification-action-choice svg { width: 16px; height: 16px; flex: none; color: var(--ring); }
+.qualification-object-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.qualification-object-grid label, .qualification-date-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--primary); font-size: 12px; font-weight: 600; }
+.qualification-object-grid label input, .qualification-object-grid label textarea { min-width: 0; font-weight: 400; }
+.qualification-object-grid .qualification-wide { grid-column: 1 / -1; }
+.qualification-single-field { grid-template-columns: minmax(0, 1fr); }
+.qualification-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qualification-date-field { max-width: 300px; margin-top: 3px; }
+.qualification-kp-current { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qualification-kp-current > span { flex: 1; color: var(--muted-foreground); font-size: 12px; }
+.qualification-kp-current [data-slot="select-trigger"] { min-width: 145px; }
+.qualification-amount { position: relative; display: flex; align-items: center; max-width: 260px; }
+.qualification-amount input { padding-right: 34px; }
+.qualification-amount span { position: absolute; right: 12px; color: var(--muted-foreground); pointer-events: none; }
+.qualification-error { margin: 0; color: var(--destructive); font-size: 12px; }
+.qualification-footer { position: sticky; bottom: -24px; margin-top: 2px; padding: 12px 0 0; border-top: 1px solid var(--border); background: var(--background); }
+.system-tasks-page { display: flex; flex-direction: column; gap: 20px; max-width: 1100px; margin: 0 auto; padding: 24px; }
+.system-tasks-page-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.system-tasks-page-head h1 { margin: 3px 0 4px; color: var(--primary); font-size: 28px; }
+.system-tasks-page-head p { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+.system-tasks-eyebrow { color: var(--ring) !important; font-size: 11px !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.system-tasks-list { display: flex; flex-direction: column; gap: 10px; }
+.system-task-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border: 1px solid oklch(1 0 0 / .72); border-radius: 14px; background: linear-gradient(145deg, oklch(1 0 0 / .82), oklch(.96 .025 250 / .55)); box-shadow: 0 6px 22px oklch(.3 .08 255 / .07); color: var(--primary); text-align: left; cursor: pointer; transition: border-color .18s ease, transform .18s ease; }
+.system-task-row:hover { border-color: color-mix(in oklab, var(--ring) 40%, var(--border)); transform: translateY(-1px); }
+.system-task-row-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; background: color-mix(in oklab, var(--ring) 12%, white); color: var(--ring); }
+.system-task-row-icon svg { width: 19px; height: 19px; }
+.system-task-row-main { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; }
+.system-task-row-title, .system-task-row-meta, .system-task-row-meta > span { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.system-task-row-title { color: var(--primary); font-size: 14px; font-weight: 700; }
+.system-task-row-subtitle, .system-task-row-meta { color: var(--muted-foreground); font-size: 12px; }
+.system-task-row-meta { gap: 6px 14px; }
+.system-task-row-meta svg { width: 13px; height: 13px; }
+.system-task-row-arrow { width: 17px; height: 17px; color: var(--muted-foreground); }
+.system-tasks-empty { display: flex; flex-direction: column; gap: 5px; padding: 28px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted-foreground); text-align: center; }
+.system-tasks-empty p { margin: 0; color: var(--primary); font-weight: 700; }
+@media (max-width: 680px) {
+  .qualification-dialog { width: calc(100vw - 16px); max-height: 95vh; padding: 18px; }
+  .qualification-dialog-heading { align-items: flex-start; flex-direction: column; }
+  .qualification-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qualification-object-grid { grid-template-columns: minmax(0, 1fr); }
+  .qualification-object-grid .qualification-wide { grid-column: auto; }
+  .qualification-actions { grid-template-columns: minmax(0, 1fr); }
+  .qualification-footer { bottom: -18px; }
+  .qualification-footer > button { flex: 1; }
+  .system-tasks-page { padding: 16px; }
+  .system-tasks-page-head { align-items: flex-start; flex-direction: column; }
+  .system-task-row { align-items: flex-start; flex-wrap: wrap; }
+  .system-task-row-main { flex-basis: calc(100% - 56px); }
+  .system-task-row-arrow { display: none; }
+}

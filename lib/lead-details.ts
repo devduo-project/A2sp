@@ -49,6 +49,9 @@ export type LeadDetails = {
   volume?: string
   projectDocumentation?: string
   previousSurvey?: string
+  constructionSolutions?: string
+  objectCondition?: string
+  renovationHistory?: string
   comment?: string
   sourceFiles?: StoredFile[]
   documents?: StoredFile[]

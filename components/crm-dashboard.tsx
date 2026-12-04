@@ -31,16 +31,25 @@ import { duplicateLead } from "@/app/actions/leads"
 import type { SavedContact } from "@/app/actions/lead-records"
 import type { SavedCompany } from "@/app/actions/companies"
 import { FloatingNavbar, type FloatingNavbarItem } from "@/components/floating-navbar"
-import { boblak, lapshinov, tokarev } from "@/lib/employees"
+import { boblak, lapshinov, muslim, tokarev } from "@/lib/employees"
+import { leadServices } from "@/lib/lead-services"
 import { leadStages, leadStageColors, type LeadStage } from "@/lib/lead-stages"
 import { moveLead } from "@/app/actions/leads"
 import { LeadFilterBar, LeadsEmptyState, buildLeadFilterOptions, countActiveFilters, emptyLeadFilters, matchesLeadFilters, type LeadFilterState } from "@/components/lead-filters"
 import { CompanyRegistry } from "@/components/company-registry"
 import { LeadDetailPage } from "@/components/lead-detail/lead-detail-page"
+import { QualificationTasksPage } from "@/components/qualification-tasks-page"
+import { createQualificationTask, targetStage, type Qualification, type QualificationTask, type QualificationTaskMap } from "@/lib/qualification-task"
+import { historyEntry } from "@/lib/lead-details"
 
 const stages = leadStages
 const rubleFormatter = new Intl.NumberFormat("ru-RU")
 const dateFormatter = new Intl.DateTimeFormat("ru-RU")
+const QUALIFICATION_DEMO_STORAGE_KEY = "a2sp-qualification-demo-v1"
+
+function mergeDemoLead(lead: Lead, patch: Partial<Lead>): Lead {
+  return { ...lead, ...patch, ...(patch.details ? { details: { ...(lead.details ?? {}), ...patch.details } } : {}) }
+}
 function parseLeadAmount(value: string): number | null {
   const cleaned = value.trim().replace(/[^\d.,+-]/g, "")
   if (!cleaned) return null
@@ -179,6 +188,11 @@ function LeadSortControl({ sort, onSelect }: { sort: LeadSortState; onSelect: (k
 
 export function CRMDashboard({ initialLeads, initialContacts = [], initialCompanies = [], initialLeadId }: { initialLeads: Lead[]; initialContacts?: SavedContact[]; initialCompanies?: SavedCompany[]; initialLeadId?: string }) {
   const [leads, setLeads] = useState(initialLeads)
+  const [qualificationTasks, setQualificationTasks] = useState<QualificationTaskMap>({})
+  const [qualificationLeadOverrides, setQualificationLeadOverrides] = useState<Record<string, Partial<Lead>>>({})
+  const [integrationDemoLeads, setIntegrationDemoLeads] = useState<Lead[]>([])
+  const [qualificationDemoLoaded, setQualificationDemoLoaded] = useState(false)
+  const [openQualificationLead, setOpenQualificationLead] = useState<string | null>(null)
   const [newLeadOpen, setNewLeadOpen] = useState(false); const [tooltipStage, setTooltipStage] = useState<LeadStage | null>(null); const [savedContacts, setSavedContacts] = useState(initialContacts); const [cardSettingsOpen, setCardSettingsOpen] = useState(false); const [cardConfig, setCardConfig] = useState<LeadCardConfig>(defaultLeadCardConfig)
   const [quickAction, setQuickAction] = useState<{ type: Exclude<QuickActionType, "link" | "duplicate">; leadId: string } | null>(null)
   const quickLead = quickAction ? leads.find((lead) => lead.id === quickAction.leadId) ?? null : null
@@ -209,6 +223,33 @@ export function CRMDashboard({ initialLeads, initialContacts = [], initialCompan
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
   const [, startMove] = useTransition()
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(QUALIFICATION_DEMO_STORAGE_KEY)
+      if (stored) {
+        const saved = JSON.parse(stored) as { tasks?: QualificationTaskMap; leadOverrides?: Record<string, Partial<Lead>>; integrationDemoLeads?: Lead[] }
+        const overrides = saved.leadOverrides ?? {}
+        const demoLeads = saved.integrationDemoLeads ?? []
+        setQualificationTasks(saved.tasks ?? {})
+        setQualificationLeadOverrides(overrides)
+        setIntegrationDemoLeads(demoLeads)
+        setLeads((current) => {
+          const updated = current.map((lead) => mergeDemoLead(lead, overrides[lead.id] ?? {}))
+          const known = new Set(updated.map((lead) => lead.id))
+          return [...demoLeads.filter((lead) => !known.has(lead.id)).map((lead) => mergeDemoLead(lead, overrides[lead.id] ?? {})), ...updated]
+        })
+        setSelectedLead((current) => current ? mergeDemoLead(current, overrides[current.id] ?? {}) : current)
+      }
+    } catch {
+      localStorage.removeItem(QUALIFICATION_DEMO_STORAGE_KEY)
+    } finally {
+      setQualificationDemoLoaded(true)
+    }
+  }, [])
+  useEffect(() => {
+    if (!qualificationDemoLoaded) return
+    localStorage.setItem(QUALIFICATION_DEMO_STORAGE_KEY, JSON.stringify({ tasks: qualificationTasks, leadOverrides: qualificationLeadOverrides, integrationDemoLeads }))
+  }, [qualificationDemoLoaded, qualificationTasks, qualificationLeadOverrides, integrationDemoLeads])
   useEffect(() => { getLeadCardConfig().then(setCardConfig).catch(() => undefined) }, []); const [collapsed, setCollapsed] = useState(false); const [otherOpen, setOtherOpen] = useState(false); const [section, setSection] = useState("leads"); const [viewMode, setViewMode] = useState<"grid" | "list">("grid"); const [tab, setTab] = useState<"leads" | "deals" | "contacts" | "companies">("leads"); const [selectedLead, setSelectedLead] = useState<Lead | null>(() => initialLeads.find((lead) => lead.id === initialLeadId) ?? null); const [selectedDeal, setSelectedDeal] = useState<typeof deals[number] | null>(null); const [leadTab, setLeadTab] = useState("Краткий обзор"); const [dealTab, setDealTab] = useState("Обзор"); const [search, setSearch] = useState(""); const [taskOpen, setTaskOpen] = useState(false); const [taskName, setTaskName] = useState(""); const [otherRequest, setOtherRequest] = useState(false); const [stage, setStage] = useState(() => initialLeads.find((lead) => lead.id === initialLeadId)?.stage ?? "Новый лид"); const [openStage, setOpenStage] = useState<number | null>(1)
   const workspaceRef = useRef<HTMLElement>(null)
   const searchTerms = useMemo(() => search.trim().toLowerCase().split(/\s+/).filter(Boolean), [search])
@@ -258,9 +299,69 @@ export function CRMDashboard({ initialLeads, initialContacts = [], initialCompan
     })
   }
   const createTask = () => { if (!taskName.trim()) return; setTaskOpen(false); setTaskName(""); toast.success("Задача создана", { description: "Задача добавлена в список текущего лида" }) }
+  const updateSharedLead = (leadId: string, patch: Partial<Lead>) => {
+    setLeads((current) => current.map((lead) => lead.id === leadId ? mergeDemoLead(lead, patch) : lead))
+    setSelectedLead((current) => current?.id === leadId ? mergeDemoLead(current, patch) : current)
+    if (patch.stage && selectedLead?.id === leadId) setStage(patch.stage)
+    setQualificationLeadOverrides((current) => {
+      const previous = current[leadId] ?? {}
+      return { ...current, [leadId]: { ...previous, ...patch, ...(patch.details ? { details: { ...(previous.details ?? {}), ...patch.details } } : {}) } }
+    })
+  }
+  const createSystemTaskForLead = (lead: Lead) => {
+    if (lead.stage !== "Новый лид" || qualificationTasks[lead.id]) return
+    setQualificationTasks((current) => current[lead.id] ? current : { ...current, [lead.id]: createQualificationTask(lead.id) })
+    const details = lead.details ?? {}
+    updateSharedLead(lead.id, { details: { ...details, history: [...(details.history ?? []), historyEntry("Создана системная задача «Предварительная квалификация запроса»")] } })
+  }
+  const updateSystemTask = (leadId: string, patch: Partial<QualificationTask>) => {
+    setQualificationTasks((current) => current[leadId] ? { ...current, [leadId]: { ...current[leadId], ...patch } } : current)
+  }
+  const completeSystemTask = (leadId: string, qualification: Qualification) => {
+    const stageName = targetStage(qualification)
+    updateSystemTask(leadId, { status: "Выполнена", completedAt: new Date().toISOString() })
+    const current = leads.find((lead) => lead.id === leadId)
+    const history = current?.details?.history ?? []
+    updateSharedLead(leadId, { stage: stageName, days: 0, stageEnteredAt: new Date().toISOString(), details: { ...(current?.details ?? {}), history: [...history, historyEntry("Задача квалификации завершена"), historyEntry("Изменён этап лида", current?.stage, stageName)] } })
+  }
+  const openQualificationTask = (leadId: string) => {
+    const lead = leads.find((item) => item.id === leadId)
+    if (!lead) return
+    setSelectedLead(lead)
+    setStage(lead.stage)
+    setOpenQualificationLead(leadId)
+  }
+  const simulateIntegrationLead = () => {
+    const createdAt = new Date().toISOString()
+    const demoLead: Lead = {
+      id: `INT-${Date.now()}`,
+      company: "Демонстрационный лид из интеграции",
+      contact: "Контакт заказчика",
+      role: "",
+      phone: "",
+      city: "",
+      objectName: "Объект интеграции",
+      request: leadServices[1],
+      source: "Интеграция",
+      owner: muslim,
+      value: "",
+      next: "",
+      days: 0,
+      stageEnteredAt: createdAt,
+      stage: "Новый лид",
+      createdAt,
+    }
+    setIntegrationDemoLeads((current) => [demoLead, ...current])
+    setLeads((current) => [demoLead, ...current])
+    createSystemTaskForLead(demoLead)
+    toast.success("Интеграционный лид создан", { description: "Системная задача квалификации добавлена автоматически" })
+  }
   const handleLeadUpdated = (updated: Lead) => {
-    replaceLead(updated)
-    setSelectedLead((current) => (current && current.id === updated.id ? updated : current))
+    const synchronized = qualificationLeadOverrides[updated.id]?.quoteStatus
+      ? { ...updated, quoteStatus: qualificationLeadOverrides[updated.id].quoteStatus }
+      : updated
+    setLeads((current) => current.map((lead) => lead.id === updated.id ? mergeDemoLead(lead, synchronized) : lead))
+    setSelectedLead((current) => current?.id === updated.id ? mergeDemoLead(current, synchronized) : current)
   }
   const changeLeadStage = async (target: string) => {
     const current = selectedLead
@@ -272,9 +373,9 @@ export function CRMDashboard({ initialLeads, initialContacts = [], initialCompan
     setSelectedLead(updated)
     setStage(target)
   }
-  if (selectedLead) return <LeadDetailPage lead={{ ...selectedLead, stage }} leads={leads} stages={stages} savedContacts={savedContacts} savedCompanies={initialCompanies} onStageChange={changeLeadStage} onLeadUpdated={handleLeadUpdated} onBack={() => { setSelectedLead(null); window.history.replaceState(null, "", "/") }} onSavedContact={(contact) => setSavedContacts((current) => [contact, ...current.filter((item) => item.id !== contact.id)])} />
+  if (selectedLead) return <LeadDetailPage lead={{ ...selectedLead, stage }} leads={leads} stages={stages} savedContacts={savedContacts} savedCompanies={initialCompanies} onStageChange={changeLeadStage} onLeadUpdated={handleLeadUpdated} onBack={() => { setSelectedLead(null); setOpenQualificationLead(null); window.history.replaceState(null, "", "/") }} onSavedContact={(contact) => setSavedContacts((current) => [contact, ...current.filter((item) => item.id !== contact.id)])} systemTask={qualificationTasks[selectedLead.id]} onSystemTaskChange={updateSystemTask} onSystemLeadChange={updateSharedLead} onSystemTaskComplete={completeSystemTask} openSystemTaskOnMount={openQualificationLead === selectedLead.id} />
   if (selectedDeal) return <DealDetail deal={selectedDeal} tab={dealTab} setTab={setDealTab} onBack={() => setSelectedDeal(null)} openStage={openStage} setOpenStage={setOpenStage} />
-  return <div className={cn("crm-shell", viewMode === "list" && "list-view", (tab === "contacts" || tab === "companies") && "registry-shell")}><NewLeadDialog open={newLeadOpen} onClose={() => setNewLeadOpen(false)} onCreated={(lead, contact) => { setLeads((current) => [lead, ...current]); if (contact) setSavedContacts((current) => [...current, contact]); setFilters(emptyLeadFilters); setSearch("") }} /><LeadCardSettingsDialog open={cardSettingsOpen} initialConfig={cardConfig} onClose={() => setCardSettingsOpen(false)} onSaved={setCardConfig} /><LeadActionDialogs lead={quickLead} action={quickAction?.type ?? null} onClose={() => setQuickAction(null)} onLeadUpdated={replaceLead} onContactCreated={(contact) => setSavedContacts((current) => [...current, contact])} /><aside className={cn("sidebar", collapsed && "sidebar-collapsed")}><div className="brand"><IconButton label="С������рнуть меню" onClick={() => setCollapsed(!collapsed)}><Menu /></IconButton>{!collapsed && <div className="brand-logo"><strong>А2-СП</strong><span>CRM</span></div>}</div><nav className={cn("nav-list", !otherOpen && "other-closed")}><p className="nav-group-label">Работа</p>{[[Sun, "СЕГОДНЯ", "today"], [FolderKanban, "Лиды и сделки", "leads"], [ClipboardList, "Задачи", "tasks"], [CalendarDays, "Календарь", "calendar"], [Target, "Рассылки", "mailings"], [Users, "Департаменты и сотрудники", "people"]].map(([I, label, key]) => <Button key={key as string} variant="ghost" className={cn("nav-item", section === key && "active")} onClick={() => setSection(key as string)}>{createElement(I as React.ElementType)}{!collapsed && String(label)}</Button>)}{!collapsed && <button className="nav-group-toggle" type="button" onClick={() => setOtherOpen(!otherOpen)} aria-expanded={otherOpen}><span>Другие разделы</span><ChevronDown className={cn("nav-toggle-icon", otherOpen && "is-open")} /></button>}{[[FileText, "Договоры", "contracts"], [Users, "Субподрядчики", "subcontractors"], [CircleHelp, "Справочник", "reference"], [Archive, "Выполнение", "execution"], [Target, "Аналитика", "analytics"], [Bell, "Уведомления", "notifications"]].map(([I, label, key]) => <Button key={key as string} variant="ghost" className={cn("nav-item other-section-item", section === key && "active")} onClick={() => setSection(key as string)}>{createElement(I as React.ElementType)}{!collapsed && String(label)}</Button>)}</nav>{!collapsed && <div className="sidebar-bottom"><Button variant="ghost" className="sidebar-settings" onClick={() => setSection("settings")}><Settings2 /> Настройки</Button></div>}</aside><main className={cn("workspace", (tab === "contacts" || tab === "companies") && "registry-workspace")} ref={workspaceRef}>{section === "leads" && <div className="floating-navbar-slot"><FloatingNavbar items={navItems} value={tab} onValueChange={(v) => setTab(v as typeof tab)} containerRef={workspaceRef} /></div>}<header className="topbar"><div className="top-actions">{tab === "leads" && <><div className="view-toggle" role="group" aria-label="Вид списка"><button type="button" className={cn(viewMode === "grid" && "selected")} onClick={() => setViewMode("grid")} aria-pressed={viewMode === "grid"}>Стадии</button><button type="button" className={cn(viewMode === "list" && "selected")} onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"}>Список</button></div><IconButton label="Настройки карточки" onClick={async () => { try { setCardConfig(await getLeadCardConfig()) } finally { setCardSettingsOpen(true) } }}><Settings /></IconButton></>}</div></header>{section === "leads" ? <>{tab !== "deals" && <div className="toolbar"><div className="toolbar-actions"><div className="search"><Search className="size-4" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Поиск по лидам и сделкам" aria-label="Поиск по лидам и сделкам" /></div><Button onClick={() => setNewLeadOpen(true)}><Plus data-icon="inline-start" /> Новый лид</Button></div>{tab === "leads" && <LeadFilterBar options={filterOptions} value={filters} onChange={setFilters} trailingControl={<LeadSortControl sort={leadSort} onSelect={selectLeadSort} />} />}</div>}{tab === "leads" ? <>{filtered.length === 0 && (activeFilterCount > 0 || searchTerms.length > 0) && <LeadsEmptyState onReset={resetLeadFilters} />}{viewMode === "list" ? <UnifiedLeadTable leads={filtered} sort={leadSort} onSort={selectLeadSort} onSelect={(lead) => { setSelectedLead(lead); setStage(lead.stage) }} /> : <div className="pipeline">{stages.map(s => { const items = filtered.filter(l => l.stage === s).sort((a, b) => compareLeads(a, b, leadSort)); const isTarget = dropTarget?.stage === s; const indicator = <div className="drop-indicator" aria-hidden="true" />; return <section className={cn("pipeline-column", isTarget && "is-drop-target")} key={s} aria-label={s} style={{ "--stage-color": leadStageColors[s] } as React.CSSProperties} onDragOver={(e) => handleColumnDragOver(e, s)} onDragLeave={(e) => handleColumnDragLeave(e, s)} onDrop={(e) => handleColumnDrop(e, s)}><div className="column-heading"><Badge className="stage-count" variant="secondary">{items.length}</Badge><div><span className="column-stage-title" role="button" tabIndex={0} aria-expanded={tooltipStage === s} aria-describedby={`stage-total-${s}`} onMouseEnter={() => setTooltipStage(s)} onMouseLeave={() => setTooltipStage(null)} onFocus={() => setTooltipStage(s)} onBlur={() => setTooltipStage(null)} onClick={() => setTooltipStage((current) => current === s ? null : s)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setTooltipStage((current) => current === s ? null : s) } }}>{s}<span id={`stage-total-${s}`} className={cn("stage-total-tooltip", tooltipStage === s && "is-visible")} role="tooltip"><span>Общая сумма</span><strong>{rubleFormatter.format(totalLeadValue(items))} ₽</strong></span></span></div></div><div className="column-cards">{items.map(l => <Fragment key={l.id}>{isTarget && dropTarget.beforeId === l.id && indicator}<LeadCard cardConfig={cardConfig} lead={l} onQuickAction={handleQuickAction} savedContacts={savedContacts.filter((contact) => contact.leadId === l.id)} isDragging={draggedId === l.id} dragProps={{ draggable: true, onDragStart: (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.id); setDraggedId(l.id) }, onDragEnd: endDrag }} onClick={() => { setSelectedLead(l); setStage(l.stage) }} /></Fragment>)}{isTarget && dropTarget.beforeId === null && indicator}{items.length === 0 && !isTarget && <div className="empty-column">Нет лидов</div>}</div></section> })}</div>} </> : tab === "deals" ? <Empty className="deals-placeholder"><EmptyHeader><EmptyTitle>Раздел в разработке</EmptyTitle></EmptyHeader></Empty> : <CompanyRegistry view={tab === "contacts" ? "contacts" : "companies"} leads={leads} savedContacts={savedContacts} savedCompanies={initialCompanies} onSavedContact={(contact) => setSavedContacts((current) => current.some((item) => item.id === contact.id) ? current.map((item) => item.id === contact.id ? contact : item) : [...current, contact])} deals={deals} onLeadSelect={(leadId) => { const lead = leads.find((item) => item.id === leadId); if (!lead) return false; setSelectedLead(lead); setStage(lead.stage); return true }} onDealSelect={(dealId) => { const deal = deals.find((item) => item.id === dealId); if (!deal) return false; setSelectedDeal(deal); setDealTab("Обзор"); return true }} />}</> : <div className="placeholder"><Archive className="size-8" /><h2>Раздел в разработке</h2><p>Здесь появится рабочая область «{section}».</p></div>}</main></div>
+  return <div className={cn("crm-shell", viewMode === "list" && "list-view", (tab === "contacts" || tab === "companies") && "registry-shell")}><NewLeadDialog open={newLeadOpen} onClose={() => setNewLeadOpen(false)} onCreated={(lead, contact) => { setLeads((current) => [lead, ...current]); createSystemTaskForLead(lead); if (contact) setSavedContacts((current) => [...current, contact]); setFilters(emptyLeadFilters); setSearch("") }} /><LeadCardSettingsDialog open={cardSettingsOpen} initialConfig={cardConfig} onClose={() => setCardSettingsOpen(false)} onSaved={setCardConfig} /><LeadActionDialogs lead={quickLead} action={quickAction?.type ?? null} onClose={() => setQuickAction(null)} onLeadUpdated={replaceLead} onContactCreated={(contact) => setSavedContacts((current) => [...current, contact])} /><aside className={cn("sidebar", collapsed && "sidebar-collapsed")}><div className="brand"><IconButton label="С������рнуть меню" onClick={() => setCollapsed(!collapsed)}><Menu /></IconButton>{!collapsed && <div className="brand-logo"><strong>А2-СП</strong><span>CRM</span></div>}</div><nav className={cn("nav-list", !otherOpen && "other-closed")}><p className="nav-group-label">Работа</p>{[[Sun, "СЕГОДНЯ", "today"], [FolderKanban, "Лиды и сделки", "leads"], [ClipboardList, "Задачи", "tasks"], [CalendarDays, "Календарь", "calendar"], [Target, "Рассылки", "mailings"], [Users, "Департаменты и сотрудники", "people"]].map(([I, label, key]) => <Button key={key as string} variant="ghost" className={cn("nav-item", section === key && "active")} onClick={() => setSection(key as string)}>{createElement(I as React.ElementType)}{!collapsed && String(label)}</Button>)}{!collapsed && <button className="nav-group-toggle" type="button" onClick={() => setOtherOpen(!otherOpen)} aria-expanded={otherOpen}><span>Другие разделы</span><ChevronDown className={cn("nav-toggle-icon", otherOpen && "is-open")} /></button>}{[[FileText, "Договоры", "contracts"], [Users, "Субподрядчики", "subcontractors"], [CircleHelp, "Справочник", "reference"], [Archive, "Выполнение", "execution"], [Target, "Аналитика", "analytics"], [Bell, "Уведомления", "notifications"]].map(([I, label, key]) => <Button key={key as string} variant="ghost" className={cn("nav-item other-section-item", section === key && "active")} onClick={() => setSection(key as string)}>{createElement(I as React.ElementType)}{!collapsed && String(label)}</Button>)}</nav>{!collapsed && <div className="sidebar-bottom"><Button variant="ghost" className="sidebar-settings" onClick={() => setSection("settings")}><Settings2 /> Настройки</Button></div>}</aside><main className={cn("workspace", (tab === "contacts" || tab === "companies") && "registry-workspace")} ref={workspaceRef}>{section === "leads" && <div className="floating-navbar-slot"><FloatingNavbar items={navItems} value={tab} onValueChange={(v) => setTab(v as typeof tab)} containerRef={workspaceRef} /></div>}<header className="topbar"><div className="top-actions">{tab === "leads" && <><div className="view-toggle" role="group" aria-label="Вид списка"><button type="button" className={cn(viewMode === "grid" && "selected")} onClick={() => setViewMode("grid")} aria-pressed={viewMode === "grid"}>Стадии</button><button type="button" className={cn(viewMode === "list" && "selected")} onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"}>Список</button></div><IconButton label="Настройки карточки" onClick={async () => { try { setCardConfig(await getLeadCardConfig()) } finally { setCardSettingsOpen(true) } }}><Settings /></IconButton></>}</div></header>{section === "leads" ? <>{tab !== "deals" && <div className="toolbar"><div className="toolbar-actions"><div className="search"><Search className="size-4" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Поиск по лидам и сделкам" aria-label="Поиск по лидам и сделкам" /></div><Button onClick={() => setNewLeadOpen(true)}><Plus data-icon="inline-start" /> Новый лид</Button></div>{tab === "leads" && <LeadFilterBar options={filterOptions} value={filters} onChange={setFilters} trailingControl={<LeadSortControl sort={leadSort} onSelect={selectLeadSort} />} />}</div>}{tab === "leads" ? <>{filtered.length === 0 && (activeFilterCount > 0 || searchTerms.length > 0) && <LeadsEmptyState onReset={resetLeadFilters} />}{viewMode === "list" ? <UnifiedLeadTable leads={filtered} sort={leadSort} onSort={selectLeadSort} onSelect={(lead) => { setSelectedLead(lead); setStage(lead.stage) }} /> : <div className="pipeline">{stages.map(s => { const items = filtered.filter(l => l.stage === s).sort((a, b) => compareLeads(a, b, leadSort)); const isTarget = dropTarget?.stage === s; const indicator = <div className="drop-indicator" aria-hidden="true" />; return <section className={cn("pipeline-column", isTarget && "is-drop-target")} key={s} aria-label={s} style={{ "--stage-color": leadStageColors[s] } as React.CSSProperties} onDragOver={(e) => handleColumnDragOver(e, s)} onDragLeave={(e) => handleColumnDragLeave(e, s)} onDrop={(e) => handleColumnDrop(e, s)}><div className="column-heading"><Badge className="stage-count" variant="secondary">{items.length}</Badge><div><span className="column-stage-title" role="button" tabIndex={0} aria-expanded={tooltipStage === s} aria-describedby={`stage-total-${s}`} onMouseEnter={() => setTooltipStage(s)} onMouseLeave={() => setTooltipStage(null)} onFocus={() => setTooltipStage(s)} onBlur={() => setTooltipStage(null)} onClick={() => setTooltipStage((current) => current === s ? null : s)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setTooltipStage((current) => current === s ? null : s) } }}>{s}<span id={`stage-total-${s}`} className={cn("stage-total-tooltip", tooltipStage === s && "is-visible")} role="tooltip"><span>Общая сумма</span><strong>{rubleFormatter.format(totalLeadValue(items))} ₽</strong></span></span></div></div><div className="column-cards">{items.map(l => <Fragment key={l.id}>{isTarget && dropTarget.beforeId === l.id && indicator}<LeadCard cardConfig={cardConfig} lead={l} onQuickAction={handleQuickAction} onQuoteStatusChange={(status) => updateSharedLead(l.id, { quoteStatus: status })} savedContacts={savedContacts.filter((contact) => contact.leadId === l.id)} isDragging={draggedId === l.id} dragProps={{ draggable: true, onDragStart: (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.id); setDraggedId(l.id) }, onDragEnd: endDrag }} onClick={() => { setSelectedLead(l); setStage(l.stage) }} /></Fragment>)}{isTarget && dropTarget.beforeId === null && indicator}{items.length === 0 && !isTarget && <div className="empty-column">Нет лидов</div>}</div></section> })}</div>} </> : tab === "deals" ? <Empty className="deals-placeholder"><EmptyHeader><EmptyTitle>Раздел в разработке</EmptyTitle></EmptyHeader></Empty> : <CompanyRegistry view={tab === "contacts" ? "contacts" : "companies"} leads={leads} savedContacts={savedContacts} savedCompanies={initialCompanies} onSavedContact={(contact) => setSavedContacts((current) => current.some((item) => item.id === contact.id) ? current.map((item) => item.id === contact.id ? contact : item) : [...current, contact])} deals={deals} onLeadSelect={(leadId) => { const lead = leads.find((item) => item.id === leadId); if (!lead) return false; setSelectedLead(lead); setStage(lead.stage); return true }} onDealSelect={(dealId) => { const deal = deals.find((item) => item.id === dealId); if (!deal) return false; setSelectedDeal(deal); setDealTab("Обзор"); return true }} />}</> : section === "tasks" ? <QualificationTasksPage leads={leads} tasks={qualificationTasks} onOpen={openQualificationTask} onSimulateIntegration={simulateIntegrationLead} /> : <div className="placeholder"><Archive className="size-8" /><h2>Раздел в разработке</h2><p>Здесь появится рабочая область «{section}».</p></div>}</main></div>
 }
 
 function UnifiedLeadTable({ leads, sort, onSort, onSelect }: { leads: Lead[]; sort: LeadSortState; onSort: (key: LeadSortKey) => void; onSelect: (lead: Lead) => void }) {
