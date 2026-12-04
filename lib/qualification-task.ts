@@ -14,6 +14,8 @@ export type QualificationTask = {
   qualification?: Qualification
   nextAction?: QualificationNextAction
   contactDate?: string
+  description?: string
+  otherRequestDescription?: string
   completedAt?: string
 }
 export type QualificationTaskMap = Record<string, QualificationTask>

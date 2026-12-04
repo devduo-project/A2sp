@@ -357,11 +357,7 @@ export function CRMDashboard({ initialLeads, initialContacts = [], initialCompan
     toast.success("Интеграционный лид создан", { description: "Системная задача квалификации добавлена автоматически" })
   }
   const handleLeadUpdated = (updated: Lead) => {
-    const synchronized = qualificationLeadOverrides[updated.id]?.quoteStatus
-      ? { ...updated, quoteStatus: qualificationLeadOverrides[updated.id].quoteStatus }
-      : updated
-    setLeads((current) => current.map((lead) => lead.id === updated.id ? mergeDemoLead(lead, synchronized) : lead))
-    setSelectedLead((current) => current?.id === updated.id ? mergeDemoLead(current, synchronized) : current)
+    updateSharedLead(updated.id, updated)
   }
   const changeLeadStage = async (target: string) => {
     const current = selectedLead

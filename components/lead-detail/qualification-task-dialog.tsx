@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Check, CircleCheck, UserRound } from "lucide-react"
+import { CircleCheck, UserRound } from "lucide-react"
 import { toast } from "sonner"
 import type { Lead } from "@/components/lead-card"
 import { EmployeePicker, initials } from "@/components/lead-detail/employee-picker"
@@ -17,21 +17,16 @@ import { leadServices } from "@/lib/lead-services"
 import { employeeId, nextActionOptions, qualificationOptions, qualificationTaskTitle, targetStage, type Qualification, type QualificationTask } from "@/lib/qualification-task"
 
 const objectFields = [
-  ["objectName", "Наименование объекта", "input"],
-  ["volume", "Строительный объём, м³", "input"],
-  ["area", "Площадь, м²", "input"],
+  ["area", "Площадь объекта, м²", "input"],
   ["floors", "Этажность", "input"],
-  ["address", "Местоположение / адрес", "input"],
-  ["constructionSolutions", "Предварительные сведения о конструктивных решениях", "textarea"],
+  ["volume", "Строительный объём, м³", "input"],
   ["projectDocumentation", "Проектная документация", "textarea"],
-  ["previousSurvey", "Результаты предыдущих обследований", "textarea"],
+  ["previousSurvey", "Данные предыдущего обследования", "textarea"],
+  ["constructionSolutions", "Предварительные сведения о конструктивных решениях", "textarea"],
   ["objectCondition", "Информация о состоянии объекта", "textarea"],
   ["renovationHistory", "Сведения о ремонте или реконструкции", "textarea"],
+  ["comment", "Дополнительные сведения и комментарии", "textarea"],
 ] as const
-
-function isBuildingSurvey(service: string) {
-  return service.toLocaleLowerCase("ru-RU").includes("обследование здан")
-}
 
 function quoteStatusValue(value: string | undefined) {
   if (value === "КП отправлено") return "Отправлено"
@@ -41,6 +36,13 @@ function quoteStatusValue(value: string | undefined) {
 
 function normalizeAmount(value: string) {
   return value.replace(/\D/g, "")
+}
+
+function isValidDate(value: string | undefined) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split("-").map(Number)
+  const date = new Date(year, month - 1, day)
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
 }
 
 export function QualificationTaskDialog({
@@ -64,10 +66,12 @@ export function QualificationTaskDialog({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const assignee = employees.find((name) => employeeId(name) === task.assigneeId) ?? ""
   const status = quoteStatusValue(lead.quoteStatus)
-  const buildingSurvey = isBuildingSurvey(lead.request)
   const address = formatAddress(lead.address)
-  const [addressDraft, setAddressDraft] = useState(address)
   const amount = normalizeAmount(lead.value)
+  const isOtherRequest = lead.request === "Другой запрос"
+  const hasObjectInformation = Boolean(
+    lead.objectName?.trim() || address.trim() || Object.values(lead.details ?? {}).some((value) => typeof value === "string" && value.trim()),
+  )
 
   const updateTask = (patch: Partial<QualificationTask>) => {
     onTaskChange(patch)
@@ -77,6 +81,8 @@ export function QualificationTaskDialog({
       ...(patch.qualification !== undefined ? { qualification: "" } : {}),
       ...(patch.nextAction !== undefined ? { nextAction: "" } : {}),
       ...(patch.contactDate !== undefined ? { contactDate: "" } : {}),
+      ...(patch.description !== undefined ? { description: "" } : {}),
+      ...(patch.otherRequestDescription !== undefined ? { otherRequestDescription: "" } : {}),
     }))
   }
   const updateLead = (patch: Partial<Lead>) => {
@@ -86,11 +92,11 @@ export function QualificationTaskDialog({
       ...(patch.request !== undefined ? { service: "" } : {}),
       ...(patch.quoteStatus !== undefined ? { quoteStatus: "" } : {}),
       ...(patch.value !== undefined ? { amount: "" } : {}),
+      ...(patch.objectName !== undefined || patch.address !== undefined || patch.details !== undefined ? { object: "" } : {}),
     }))
   }
   const updateDetails = (key: string, value: string) => updateLead({ details: { ...(lead.details ?? {}), [key]: value } })
   const updateAddress = (value: string) => {
-    setAddressDraft(value)
     const [city = "", street = "", building = "", ...rest] = value.split(",").map((part) => part.trim())
     updateLead({ address: { city, street, building, additional: rest.join(", ") } })
   }
@@ -98,12 +104,16 @@ export function QualificationTaskDialog({
   const finish = async () => {
     const nextErrors: Record<string, string> = {}
     if (!task.assigneeId || !assignee) nextErrors.assignee = "Выберите ответственного"
+    if (!task.description?.trim()) nextErrors.description = "Заполните описание задачи"
     if (!task.qualification) nextErrors.qualification = "Выберите квалификацию запроса"
-    if (!lead.request.trim()) nextErrors.service = "Выберите услугу или запрос заказчика"
+    if (isOtherRequest) {
+      if (!task.otherRequestDescription?.trim()) nextErrors.otherRequestDescription = "Опишите запрос заказчика"
+    } else if (!lead.request.trim() || !(leadServices as readonly string[]).includes(lead.request)) {
+      nextErrors.service = "Выберите услугу из справочника или укажите другой запрос"
+    }
+    if (!hasObjectInformation) nextErrors.object = "Добавьте исходные данные по объекту или запросу"
     if (!task.nextAction) nextErrors.nextAction = "Выберите дальнейшее действие"
-    if (task.nextAction === nextActionOptions[1] && !task.contactDate) nextErrors.contactDate = "Укажите дату следующего контакта"
-    if (!status) nextErrors.quoteStatus = "Выберите статус КП"
-    if (status === "Озвучено" && (!amount || Number(amount) <= 0)) nextErrors.amount = "Введите сумму КП больше нуля"
+    if (!isValidDate(task.contactDate)) nextErrors.contactDate = "Укажите корректную дату следующего контакта"
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors)
       return
@@ -142,76 +152,93 @@ export function QualificationTaskDialog({
             {errors.assignee && <p className="qualification-error" role="alert">{errors.assignee}</p>}
           </section>
 
-          <section className="qualification-section">
+          <section className="qualification-section" data-invalid={Boolean(errors.description) || undefined}>
+            <h3>Описание задачи <span className="qualification-required">Обязательно</span></h3>
+            <Textarea value={task.description ?? ""} onChange={(event) => updateTask({ description: event.target.value })} maxLength={2000} rows={3} aria-label="Описание задачи" aria-invalid={Boolean(errors.description)} />
+            {errors.description && <p className="qualification-error" role="alert">{errors.description}</p>}
+          </section>
+
+          <section className="qualification-section" data-invalid={Boolean(errors.qualification) || undefined}>
             <h3>Квалификация запроса</h3>
-            <div className="qualification-choice-grid" role="radiogroup" aria-label="Квалификация запроса">
+            <div className="qualification-choice-grid" role="radiogroup" aria-label="Квалификация запроса" aria-required="true">
               {qualificationOptions.map((option) => (
-                <button key={option} type="button" role="radio" aria-checked={task.qualification === option} className="qualification-choice" data-selected={task.qualification === option || undefined} onClick={() => updateTask({ qualification: option })}>
-                  <span>{option}</span>{task.qualification === option && <Check aria-hidden="true" />}
-                </button>
+                <label key={option} className="qualification-choice" data-selected={task.qualification === option || undefined}>
+                  <input className="qualification-radio-input" type="radio" name="qualification" value={option} checked={task.qualification === option} onChange={() => updateTask({ qualification: option })} />
+                  <span className="qualification-radio-indicator" aria-hidden="true" />{option}
+                </label>
               ))}
             </div>
             {errors.qualification && <p className="qualification-error" role="alert">{errors.qualification}</p>}
           </section>
 
-          <section className="qualification-section">
+          <section className="qualification-section" data-invalid={Boolean(errors.service || errors.otherRequestDescription) || undefined}>
             <h3>Услуга / запрос заказчика</h3>
-            <Select value={lead.request} onValueChange={(request) => updateLead({ request })}>
-              <SelectTrigger aria-label="Услуга или запрос заказчика" aria-invalid={Boolean(errors.service)}><SelectValue placeholder="Выберите услугу" /></SelectTrigger>
-              <SelectContent><SelectGroup>
-                {lead.request && !(leadServices as readonly string[]).includes(lead.request) && <SelectItem value={lead.request}>{lead.request}</SelectItem>}
-                {leadServices.map((service) => <SelectItem key={service} value={service}>{service}</SelectItem>)}
-              </SelectGroup></SelectContent>
+            <Select value={!isOtherRequest && (leadServices as readonly string[]).includes(lead.request) ? lead.request : ""} onValueChange={(request) => {
+              updateLead({ request })
+              updateTask({ otherRequestDescription: "" })
+            }}>
+              <SelectTrigger aria-label="Услуга или запрос заказчика" aria-invalid={Boolean(errors.service)}><SelectValue placeholder="Выберите услугу из справочника" /></SelectTrigger>
+              <SelectContent><SelectGroup>{leadServices.map((service) => <SelectItem key={service} value={service}>{service}</SelectItem>)}</SelectGroup></SelectContent>
             </Select>
+            <label className="qualification-choice qualification-service-other" data-selected={isOtherRequest || undefined}>
+              <input className="qualification-radio-input" type="radio" name="service-choice" value="Другой запрос" checked={isOtherRequest} onChange={() => updateLead({ request: "Другой запрос" })} />
+              <span className="qualification-radio-indicator" aria-hidden="true" />Другой запрос
+            </label>
+            {isOtherRequest && <label className="qualification-date-field qualification-request-description"><span>Опишите запрос заказчика <span className="qualification-required">Обязательно</span></span><Textarea value={task.otherRequestDescription ?? ""} onChange={(event) => updateTask({ otherRequestDescription: event.target.value })} rows={3} aria-label="Опишите запрос заказчика" aria-invalid={Boolean(errors.otherRequestDescription)} />{errors.otherRequestDescription && <small className="qualification-error" role="alert">{errors.otherRequestDescription}</small>}</label>}
             {errors.service && <p className="qualification-error" role="alert">{errors.service}</p>}
           </section>
 
-          <section className="qualification-section">
+          <section className="qualification-section" data-invalid={Boolean(errors.object) || undefined}>
             <h3>Исходные данные по объекту</h3>
-            {buildingSurvey ? (
-              <div className="qualification-object-grid">
-                {objectFields.map(([key, label, kind]) => (
-                  <label key={key} className={kind === "textarea" ? "qualification-wide" : ""}>
-                    <span>{label}</span>
-                    {key === "objectName" ? <Input value={lead.objectName ?? ""} onChange={(event) => updateLead({ objectName: event.target.value })} aria-label={label} /> : key === "address" ? <Input value={addressDraft} onChange={(event) => updateAddress(event.target.value)} aria-label={label} /> : kind === "input" ? <Input inputMode={key === "volume" || key === "area" ? "decimal" : key === "floors" ? "numeric" : "text"} value={(lead.details as Record<string, string> | undefined)?.[key] ?? ""} onChange={(event) => updateDetails(key, event.target.value)} aria-label={label} /> : <Textarea value={(lead.details as Record<string, string> | undefined)?.[key] ?? ""} onChange={(event) => updateDetails(key, event.target.value)} aria-label={label} rows={2} />}
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <label className="qualification-object-grid qualification-single-field">
-                <span>Исходные данные по объекту и запросу заказчика</span>
-                <Textarea value={lead.details?.comment ?? ""} onChange={(event) => updateDetails("comment", event.target.value)} rows={4} aria-label="Исходные данные по объекту и запросу заказчика" />
+            <div className="qualification-object-grid">
+              <label>
+                <span>Название объекта</span>
+                <Input value={lead.objectName ?? ""} onChange={(event) => updateLead({ objectName: event.target.value })} aria-label="Название объекта" />
               </label>
-            )}
+              <label>
+                <span>Адрес</span>
+                <Input value={address} onChange={(event) => updateAddress(event.target.value)} aria-label="Адрес объекта" />
+              </label>
+              {objectFields.map(([key, label, kind]) => (
+                <label key={key} className={kind === "textarea" ? "qualification-wide" : ""}>
+                  <span>{label}</span>
+                  {kind === "input" ? <Input inputMode={key === "area" || key === "volume" ? "decimal" : "numeric"} value={(lead.details as Record<string, string> | undefined)?.[key] ?? ""} onChange={(event) => updateDetails(key, event.target.value)} aria-label={label} /> : <Textarea value={(lead.details as Record<string, string> | undefined)?.[key] ?? ""} onChange={(event) => updateDetails(key, event.target.value)} aria-label={label} rows={2} />}
+                </label>
+              ))}
+            </div>
+            {errors.object && <p className="qualification-error" role="alert">{errors.object}</p>}
           </section>
 
-          <section className="qualification-section">
+          <section className="qualification-section" data-invalid={Boolean(errors.nextAction || errors.contactDate) || undefined}>
             <h3>Выберите дальнейшее действие</h3>
-            <div className="qualification-actions" role="radiogroup" aria-label="Дальнейшее действие">
-              {nextActionOptions.map((option) => <button key={option} type="button" role="radio" aria-checked={task.nextAction === option} className="qualification-action-choice" data-selected={task.nextAction === option || undefined} onClick={() => updateTask({ nextAction: option })}>{option}{task.nextAction === option && <Check aria-hidden="true" />}</button>)}
+            <div className="qualification-actions" role="radiogroup" aria-label="Дальнейшее действие" aria-required="true">
+              {nextActionOptions.map((option) => <label key={option} className="qualification-action-choice" data-selected={task.nextAction === option || undefined}><input className="qualification-radio-input" type="radio" name="next-action" value={option} checked={task.nextAction === option} onChange={() => updateTask({ nextAction: option })} /><span className="qualification-radio-indicator" aria-hidden="true" />{option}</label>)}
             </div>
-            {task.nextAction === nextActionOptions[1] && <label className="qualification-date-field"><span>Дата следующего контакта</span><Input type="date" value={task.contactDate ?? ""} aria-invalid={Boolean(errors.contactDate)} onChange={(event) => updateTask({ contactDate: event.target.value })} />{errors.contactDate && <small className="qualification-error">{errors.contactDate}</small>}</label>}
+            <label className="qualification-date-field">
+              <span>Дата следующего контакта <span className="qualification-required">Обязательно</span></span>
+              <Input type="date" value={task.contactDate ?? ""} aria-invalid={Boolean(errors.contactDate)} onChange={(event) => updateTask({ contactDate: event.target.value })} />
+              {errors.contactDate && <small className="qualification-error" role="alert">{errors.contactDate}</small>}
+            </label>
             {errors.nextAction && <p className="qualification-error" role="alert">{errors.nextAction}</p>}
           </section>
 
           <section className="qualification-section">
-            <h3>Выберите статус КП</h3>
-            {status ? (
-              <div className="qualification-kp-current"><Badge variant="secondary">КП {status.toLowerCase()}</Badge><span>Общий статус лида и задачи</span><Select value={status} onValueChange={(value) => updateLead({ quoteStatus: value === "Отправлено" ? "КП отправлено" : "КП озвучено" })}><SelectTrigger aria-label="Статус КП"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="Озвучено">Озвучено</SelectItem><SelectItem value="Отправлено">Отправлено</SelectItem></SelectGroup></SelectContent></Select></div>
-            ) : (
-              <Select value={status} onValueChange={(value) => updateLead({ quoteStatus: value === "Отправлено" ? "КП отправлено" : "КП озвучено" })}>
-                <SelectTrigger aria-label="Статус КП" aria-invalid={Boolean(errors.quoteStatus)}><SelectValue placeholder="Выберите статус КП" /></SelectTrigger>
-                <SelectContent><SelectGroup><SelectItem value="Озвучено">Озвучено</SelectItem><SelectItem value="Отправлено">Отправлено</SelectItem></SelectGroup></SelectContent>
-              </Select>
-            )}
-            {errors.quoteStatus && <p className="qualification-error" role="alert">{errors.quoteStatus}</p>}
+            <h3>Статус КП и сумма</h3>
+            <div className="qualification-kp-row">
+              <label className="qualification-amount">
+                <span>Сумма КП</span>
+                <Input type="number" min="0" step="1" inputMode="numeric" value={amount} aria-label="Сумма КП" onChange={(event) => updateLead({ value: normalizeAmount(event.target.value) })} />
+                <span className="qualification-currency">₽</span>
+              </label>
+              <label className="qualification-kp-status">
+                <span>Статус КП</span>
+                <Select value={status} onValueChange={(value) => updateLead({ quoteStatus: value === "Отправлено" ? "КП отправлено" : "КП озвучено" })}>
+                  <SelectTrigger aria-label="Статус КП"><SelectValue placeholder="Не выбран" /></SelectTrigger>
+                  <SelectContent><SelectGroup><SelectItem value="Озвучено">Озвучено</SelectItem><SelectItem value="Отправлено">Отправлено</SelectItem></SelectGroup></SelectContent>
+                </Select>
+              </label>
+            </div>
           </section>
-
-          {status === "Озвучено" && <section className="qualification-section">
-            <h3>Сумма КП</h3>
-            <label className="qualification-amount"><Input type="number" min="1" step="1" inputMode="numeric" value={amount} aria-label="Сумма КП" aria-invalid={Boolean(errors.amount)} onChange={(event) => updateLead({ value: normalizeAmount(event.target.value) })} /><span>₽</span></label>
-            {errors.amount && <p className="qualification-error" role="alert">{errors.amount}</p>}
-          </section>}
 
           <DialogFooter className="qualification-footer">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Отмена</Button>
