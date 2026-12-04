@@ -187,7 +187,7 @@ export function QualificationTaskDialog({
               <SelectTrigger aria-label="Услуга или запрос заказчика" aria-invalid={Boolean(errors.service)}><SelectValue placeholder="Выберите услугу из справочника" /></SelectTrigger>
               <SelectContent><SelectGroup>{leadServices.map((service) => <SelectItem key={service} value={service}>{service}</SelectItem>)}</SelectGroup></SelectContent>
             </Select>
-            <label className="qualification-choice qualification-service-other" data-selected={isOtherRequest || undefined}>
+            <label className="qualification-choice qualification-service-other">
               <input className="qualification-radio-input" type="radio" name="service-choice" value="Другой запрос" checked={isOtherRequest} onChange={() => updateLead({ request: "Другой запрос" })} />
               Другой запрос
             </label>
