@@ -10,7 +10,7 @@ import { createLead } from "@/app/actions/leads"
 import type { SavedContact } from "@/app/actions/lead-records"
 import type { Lead } from "@/components/lead-card"
 import { Field, FormShell } from "@/components/lead-action-dialogs"
-import { employees } from "@/lib/employees"
+import { employees, muslim } from "@/lib/employees"
 import { leadServices } from "@/lib/lead-services"
 
 const directions = ["А2-СП", "ИП", "МГСУ"]
@@ -39,7 +39,7 @@ export function NewLeadDialog({ open, onClose, onCreated }: NewLeadDialogProps) 
 function NewLeadForm({ onClose, onCreated }: Omit<NewLeadDialogProps, "open">) {
   const [form, setForm] = useState({
     direction: "А2-СП",
-    owner: "",
+    owner: muslim,
     company: "",
     objectName: "",
     city: "",
