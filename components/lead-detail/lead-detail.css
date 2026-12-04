@@ -249,7 +249,26 @@
 .qualification-amount .qualification-currency { position: absolute; right: 12px; bottom: 10px; color: var(--muted-foreground); pointer-events: none; font-weight: 400; }
 .qualification-kp-status [data-slot="select-trigger"] { width: 100%; }
 .qualification-error { margin: 0; color: var(--destructive); font-size: 12px; }
-.qualification-footer { position: sticky; bottom: -24px; margin-top: 2px; padding: 12px 0 0; border-top: 1px solid var(--border); background: var(--background); }
+.qualification-footer { position: sticky; bottom: -24px; flex-direction: row; justify-content: flex-start; margin-top: 2px; padding: 12px 0 0; border-top: 1px solid var(--border); background: var(--background); }
+.qualification-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qualification-toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 12px; cursor: pointer; }
+.qualification-object-section { gap: 0; }
+.qualification-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s ease, opacity .2s ease; }
+.qualification-collapse[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.qualification-collapse-inner { min-height: 0; overflow: hidden; }
+.qualification-object-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 2px 2px; }
+.qualification-object-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qualification-subfield { display: flex; flex-direction: column; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.qualification-legend { margin: 0 0 2px; padding: 0; color: var(--primary); font-size: 12px; font-weight: 600; }
+.qualification-choice-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.qualification-choice-row .qualification-choice { flex: 1 1 130px; width: auto; }
+.qualification-file-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px dashed var(--border); border-radius: 10px; font-size: 13px; }
+.qualification-file-item > svg { width: 16px; height: 16px; flex: none; color: var(--muted-foreground); }
+.qualification-file-name { min-width: 0; flex: 1; overflow: hidden; color: var(--ring); text-align: left; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+.qualification-file-size { color: var(--muted-foreground); font-size: 12px; }
+.ld-related-task { cursor: default; }
+.ld-related-task:hover { transform: none; border-color: color-mix(in oklab, var(--ring) 24%, var(--border)); background: color-mix(in oklab, var(--ring) 5%, white); }
+@media (prefers-reduced-motion: reduce) { .qualification-collapse { transition: none; } }
 .system-tasks-page { display: flex; flex-direction: column; gap: 20px; max-width: 1100px; margin: 0 auto; padding: 24px; }
 .system-tasks-page-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .system-tasks-page-head h1 { margin: 3px 0 4px; color: var(--primary); font-size: 28px; }
@@ -273,7 +292,7 @@
   .qualification-dialog { width: calc(100vw - 16px); max-height: 95vh; padding: 18px; }
   .qualification-dialog-heading { align-items: flex-start; flex-direction: column; }
   .qualification-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .qualification-object-grid { grid-template-columns: minmax(0, 1fr); }
+  .qualification-object-grid, .qualification-object-numbers { grid-template-columns: minmax(0, 1fr); }
   .qualification-object-grid .qualification-wide { grid-column: auto; }
   .qualification-actions { display: flex; flex-direction: column; }
   .qualification-kp-row { grid-template-columns: minmax(0, 1fr); }

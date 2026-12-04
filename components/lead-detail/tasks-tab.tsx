@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import type { Lead } from "@/components/lead-card"
 import type { SaveLead } from "@/components/lead-detail/use-lead-save"
 import { formatDateTime, taskStatuses, type TaskStatus } from "@/lib/lead-details"
-import { qualificationTaskTitle, type QualificationTask } from "@/lib/qualification-task"
+import { qualificationTaskTitle, type QualificationTask, type RelatedTask } from "@/lib/qualification-task"
 
 export function TasksTab({
   lead,
@@ -21,6 +21,7 @@ export function TasksTab({
   onCreate,
   onOpenCommunication,
   systemTask,
+  relatedTasks = [],
   onOpenSystemTask,
 }: {
   lead: Lead
@@ -32,6 +33,7 @@ export function TasksTab({
   onCreate: () => void
   onOpenCommunication: (id: string) => void
   systemTask?: QualificationTask
+  relatedTasks?: RelatedTask[]
   onOpenSystemTask: () => void
 }) {
   const taskMeta = lead.details?.taskMeta ?? {}
@@ -62,12 +64,20 @@ export function TasksTab({
           <Badge variant={systemTask.status === "Выполнена" ? "secondary" : "outline"}>{systemTask.status}</Badge>
         </button>
       )}
+      {relatedTasks.map((task) => (
+        <article key={task.id} className="ld-system-task ld-related-task" aria-label={`Связанная задача: ${task.title}`}>
+          <span className="ld-system-task-mark" aria-hidden="true">ДП</span>
+          <span className="ld-system-task-main"><strong>{task.title}</strong><span>Исполнитель: {task.assignee} · создана по задаче «{qualificationTaskTitle}»</span></span>
+          <Badge variant="outline">Создана автоматически</Badge>
+          <Badge variant="outline">{task.status}</Badge>
+        </article>
+      ))}
       {loading ? (
         <p className="ld-empty-text">Загрузка задач…</p>
       ) : failed ? (
         <p role="alert" className="ld-error">Не удалось загрузить задачи</p>
       ) : tasks.length === 0 ? (
-        systemTask ? <p className="ld-empty-text">Обычных задач пока нет</p> : <div className="ld-empty-block"><p>По этому лиду пока нет задач</p></div>
+        systemTask || relatedTasks.length ? <p className="ld-empty-text">Обычных задач пока нет</p> : <div className="ld-empty-block"><p>По этому лиду пока нет задач</p></div>
       ) : (
         <div className="ld-table-scroll">
           <table className="ld-table">
