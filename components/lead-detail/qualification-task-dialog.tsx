@@ -81,7 +81,6 @@ export function QualificationTaskDialog({
       ...(patch.qualification !== undefined ? { qualification: "" } : {}),
       ...(patch.nextAction !== undefined ? { nextAction: "" } : {}),
       ...(patch.contactDate !== undefined ? { contactDate: "" } : {}),
-      ...(patch.description !== undefined ? { description: "" } : {}),
       ...(patch.otherRequestDescription !== undefined ? { otherRequestDescription: "" } : {}),
     }))
   }
@@ -104,7 +103,6 @@ export function QualificationTaskDialog({
   const finish = async () => {
     const nextErrors: Record<string, string> = {}
     if (!task.assigneeId || !assignee) nextErrors.assignee = "Выберите ответственного"
-    if (!task.description?.trim()) nextErrors.description = "Заполните описание задачи"
     if (!task.qualification) nextErrors.qualification = "Выберите квалификацию запроса"
     if (isOtherRequest) {
       if (!task.otherRequestDescription?.trim()) nextErrors.otherRequestDescription = "Опишите запрос заказчика"
@@ -152,19 +150,13 @@ export function QualificationTaskDialog({
             {errors.assignee && <p className="qualification-error" role="alert">{errors.assignee}</p>}
           </section>
 
-          <section className="qualification-section" data-invalid={Boolean(errors.description) || undefined}>
-            <h3>Описание задачи <span className="qualification-required">Обязательно</span></h3>
-            <Textarea value={task.description ?? ""} onChange={(event) => updateTask({ description: event.target.value })} maxLength={2000} rows={3} aria-label="Описание задачи" aria-invalid={Boolean(errors.description)} />
-            {errors.description && <p className="qualification-error" role="alert">{errors.description}</p>}
-          </section>
-
           <section className="qualification-section" data-invalid={Boolean(errors.qualification) || undefined}>
             <h3>Квалификация запроса</h3>
             <div className="qualification-choice-grid" role="radiogroup" aria-label="Квалификация запроса" aria-required="true">
               {qualificationOptions.map((option) => (
                 <label key={option} className="qualification-choice" data-selected={task.qualification === option || undefined}>
                   <input className="qualification-radio-input" type="radio" name="qualification" value={option} checked={task.qualification === option} onChange={() => updateTask({ qualification: option })} />
-                  <span className="qualification-radio-indicator" aria-hidden="true" />{option}
+                  {option}
                 </label>
               ))}
             </div>
@@ -182,7 +174,7 @@ export function QualificationTaskDialog({
             </Select>
             <label className="qualification-choice qualification-service-other" data-selected={isOtherRequest || undefined}>
               <input className="qualification-radio-input" type="radio" name="service-choice" value="Другой запрос" checked={isOtherRequest} onChange={() => updateLead({ request: "Другой запрос" })} />
-              <span className="qualification-radio-indicator" aria-hidden="true" />Другой запрос
+              Другой запрос
             </label>
             {isOtherRequest && <label className="qualification-date-field qualification-request-description"><span>Опишите запрос заказчика <span className="qualification-required">Обязательно</span></span><Textarea value={task.otherRequestDescription ?? ""} onChange={(event) => updateTask({ otherRequestDescription: event.target.value })} rows={3} aria-label="Опишите запрос заказчика" aria-invalid={Boolean(errors.otherRequestDescription)} />{errors.otherRequestDescription && <small className="qualification-error" role="alert">{errors.otherRequestDescription}</small>}</label>}
             {errors.service && <p className="qualification-error" role="alert">{errors.service}</p>}
@@ -212,7 +204,7 @@ export function QualificationTaskDialog({
           <section className="qualification-section" data-invalid={Boolean(errors.nextAction || errors.contactDate) || undefined}>
             <h3>Выберите дальнейшее действие</h3>
             <div className="qualification-actions" role="radiogroup" aria-label="Дальнейшее действие" aria-required="true">
-              {nextActionOptions.map((option) => <label key={option} className="qualification-action-choice" data-selected={task.nextAction === option || undefined}><input className="qualification-radio-input" type="radio" name="next-action" value={option} checked={task.nextAction === option} onChange={() => updateTask({ nextAction: option })} /><span className="qualification-radio-indicator" aria-hidden="true" />{option}</label>)}
+              {nextActionOptions.map((option) => <label key={option} className="qualification-action-choice" data-selected={task.nextAction === option || undefined}><input className="qualification-radio-input" type="radio" name="next-action" value={option} checked={task.nextAction === option} onChange={() => updateTask({ nextAction: option })} />{option}</label>)}
             </div>
             <label className="qualification-date-field">
               <span>Дата следующего контакта <span className="qualification-required">Обязательно</span></span>
