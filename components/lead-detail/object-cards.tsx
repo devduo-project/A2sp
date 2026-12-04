@@ -182,7 +182,10 @@ export function ObjectCard({ lead, save }: { lead: Lead; save: SaveLead }) {
         <InfoRow label="Строительный объём (м³)">{formatMeasure(details.volume, "м³")}</InfoRow>
         <InfoRow label="Проектная документация">{text(details.projectDocumentation)}</InfoRow>
         <InfoRow label="Данные предыдущего обследования">{text(details.previousSurvey)}</InfoRow>
-        <InfoRow label="Комментарий">{text(details.comment)}</InfoRow>
+        <InfoRow label="Предварительные сведения о конструктивных решениях">{text(details.constructionSolutions)}</InfoRow>
+        <InfoRow label="Информация о состоянии объекта">{text(details.objectCondition)}</InfoRow>
+        <InfoRow label="Сведения о ремонте или реконструкции">{text(details.renovationHistory)}</InfoRow>
+        <InfoRow label={lead.request.toLocaleLowerCase("ru-RU").includes("обследование здан") ? "Комментарий" : "Исходные данные по объекту и запросу заказчика"}>{text(details.comment)}</InfoRow>
       </dl>
       <div className="ld-subsection">
         <div className="ld-subsection-head">
@@ -219,6 +222,7 @@ export function AmountCard({ lead, save }: { lead: Lead; save: SaveLead }) {
 
   return (
     <CardShell title="Сумма расчёта" icon={CircleDollarSign}>
+      <dl className="ld-info-grid"><InfoRow label="Статус КП">{lead.quoteStatus ?? "—"}</InfoRow></dl>
       {editing ? (
         <form onSubmit={submit} className="ld-amount-form">
           <Input value={draft} onChange={(event) => setDraft(event.target.value)} inputMode="numeric" aria-label="Сумма расчёта в рублях" aria-invalid={Boolean(error)} autoFocus />
