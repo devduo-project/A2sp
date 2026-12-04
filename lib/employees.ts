@@ -10,4 +10,4 @@ export const employees = [
 
 export type Employee = (typeof employees)[number]
 
-export const [lapshinov, sluchevsky, tokarev, tyutyunkov, zheletdinov, boblak] = employees
+export const [lapshinov, sluchevsky, tokarev, tyutyunkov, zheletdinov, boblak, muslim] = employees
