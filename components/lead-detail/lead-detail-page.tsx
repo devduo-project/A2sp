@@ -16,7 +16,7 @@ import { DocumentsCard, ParticipantsCard } from "@/components/lead-detail/people
 import { TasksTab } from "@/components/lead-detail/tasks-tab"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { QualificationTaskDialog } from "@/components/lead-detail/qualification-task-dialog"
-import type { Qualification, QualificationTask } from "@/lib/qualification-task"
+import type { QualificationResult, QualificationTask, RelatedTask } from "@/lib/qualification-task"
 import { useLeadSave, type SaveLead } from "@/components/lead-detail/use-lead-save"
 import { buildCompanyViewModels, type CompanyViewModel, type RegistryContact } from "@/lib/company-registry-data"
 import type { CompanyContactMethod } from "@/lib/db/schema"
@@ -113,6 +113,7 @@ export function LeadDetailPage({
   onSystemTaskChange,
   onSystemLeadChange,
   onSystemTaskComplete,
+  relatedTasks = [],
   openSystemTaskOnMount = false,
 }: {
   lead: Lead
@@ -127,7 +128,8 @@ export function LeadDetailPage({
   systemTask?: QualificationTask
   onSystemTaskChange: (leadId: string, patch: Partial<QualificationTask>) => void
   onSystemLeadChange: (leadId: string, patch: Partial<Lead>) => void
-  onSystemTaskComplete: (leadId: string, qualification: Qualification) => void
+  onSystemTaskComplete: (leadId: string, result: QualificationResult) => void
+  relatedTasks?: RelatedTask[]
   openSystemTaskOnMount?: boolean
 }) {
   const [qualificationOpen, setQualificationOpen] = useState(openSystemTaskOnMount)
@@ -139,6 +141,7 @@ export function LeadDetailPage({
   const { data: tasks, error, isLoading, mutate } = useSWR(lead.id.startsWith("INT-") ? null : ["lead-tasks", lead.id], ([, id]) => getLeadTasks(id as string))
   const details = lead.details ?? {}
   const taskList = tasks ?? []
+  const taskCount = taskList.length + relatedTasks.length + (systemTask ? 1 : 0)
   const contactNames = useMemo(() => {
     const company = buildCompanyViewModels(leads, savedContacts, [], [], savedCompanies).find((item) => item.legalName === lead.company.trim())
     return [...new Set([lead.contact, ...(company?.contacts.map((contact) => contact.name) ?? [])].filter(Boolean))]
@@ -155,19 +158,19 @@ export function LeadDetailPage({
           {tabs.map(([id, label]) => (
             <button key={id} type="button" role="tab" id={`ld-tab-${id}`} aria-selected={tab === id} aria-controls="ld-panel" className={cn(tab === id && "is-active")} onClick={() => setTab(id)}>
               {label}
-              {id === "tasks" && taskList.length + (systemTask ? 1 : 0) > 0 && <span className="ld-count">{taskList.length + (systemTask ? 1 : 0)}</span>}
+              {id === "tasks" && taskCount > 0 && <span className="ld-count">{taskCount}</span>}
             </button>
           ))}
         </div>
       </nav>
       <div id="ld-panel" role="tabpanel" aria-labelledby={`ld-tab-${tab}`} className="ld-panel">
         {tab === "info" && <Overview key={lead.company} lead={lead} leads={leads} savedContacts={savedContacts} savedCompanies={savedCompanies} save={save} onSavedContact={onSavedContact} />}
-        {tab === "tasks" && <TasksTab lead={lead} tasks={taskList} loading={isLoading} failed={Boolean(error)} save={save} focusId={focusTask} onCreate={() => setTaskDialog({})} onOpenCommunication={openCommunication} systemTask={systemTask} onOpenSystemTask={() => setQualificationOpen(true)} />}
+        {tab === "tasks" && <TasksTab lead={lead} tasks={taskList} loading={isLoading} failed={Boolean(error)} save={save} focusId={focusTask} onCreate={() => setTaskDialog({})} onOpenCommunication={openCommunication} systemTask={systemTask} relatedTasks={relatedTasks} onOpenSystemTask={() => setQualificationOpen(true)} />}
         {tab === "communications" && <CommunicationsTab communications={details.communications ?? []} tasks={taskList} contactNames={contactNames} save={save} focusId={focusCommunication} onCreateTask={(communicationId) => setTaskDialog({ communicationId })} onOpenTask={openTask} />}
         {tab === "kp" && <KpVersionsTab versions={details.kpVersions ?? []} save={save} />}
         {tab === "history" && <HistoryTab history={details.history ?? []} />}
       </div>
-      {systemTask && <QualificationTaskDialog open={qualificationOpen} lead={lead} task={systemTask} onOpenChange={setQualificationOpen} onTaskChange={(patch) => onSystemTaskChange(lead.id, patch)} onLeadChange={(patch) => onSystemLeadChange(lead.id, patch)} onComplete={(qualification) => onSystemTaskComplete(lead.id, qualification)} />}
+      {systemTask && <QualificationTaskDialog open={qualificationOpen} lead={lead} task={systemTask} onOpenChange={setQualificationOpen} onTaskChange={(patch) => onSystemTaskChange(lead.id, patch)} onLeadChange={(patch) => onSystemLeadChange(lead.id, patch)} onComplete={(result) => onSystemTaskComplete(lead.id, result)} onAddRelatedTask={() => setTaskDialog({})} />}
       {taskDialog && (
         <TaskCreateDialog
           key={`${lead.id}-${taskDialog.communicationId ?? "new"}`}

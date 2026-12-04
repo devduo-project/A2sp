@@ -180,8 +180,8 @@ export function ObjectCard({ lead, save }: { lead: Lead; save: SaveLead }) {
         <InfoRow label="Площадь объекта (м²)">{formatMeasure(details.area, "м²")}</InfoRow>
         <InfoRow label="Этажность">{text(details.floors)}</InfoRow>
         <InfoRow label="Строительный объём (м³)">{formatMeasure(details.volume, "м³")}</InfoRow>
-        <InfoRow label="Проектная документация">{text(details.projectDocumentation)}</InfoRow>
-        <InfoRow label="Данные предыдущего обследования">{text(details.previousSurvey)}</InfoRow>
+        <InfoRow label="Проектная документация">{details.projectDocumentationFile ? `${text(details.projectDocumentation)} · ${details.projectDocumentationFile.name}` : text(details.projectDocumentation)}</InfoRow>
+        <InfoRow label="Данные предыдущего обследования">{details.previousSurveyFile ? `${text(details.previousSurvey)} · ${details.previousSurveyFile.name}` : text(details.previousSurvey)}</InfoRow>
         <InfoRow label="Предварительные сведения о конструктивных решениях">{text(details.constructionSolutions)}</InfoRow>
         <InfoRow label="Информация о состоянии объекта">{text(details.objectCondition)}</InfoRow>
         <InfoRow label="Сведения о ремонте или реконструкции">{text(details.renovationHistory)}</InfoRow>
