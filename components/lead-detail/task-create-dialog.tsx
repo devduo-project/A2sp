@@ -61,6 +61,13 @@ const nearestWeekdayDate = (from: string, days: number[]) => {
   return base
 }
 
+const dueBeforeRecurrenceError = (dueDate: string, startDate: string) => {
+  const dueDay = /^\d{4}-\d{2}-\d{2}/.test(dueDate) ? dueDate.slice(0, 10) : ""
+  if (!dueDay || !startDate || dueDay >= startDate) return ""
+  const [year, month, day] = startDate.split("-")
+  return `Крайний срок не может быть раньше первой задачи при повторе (${day}.${month}.${year})`
+}
+
 const newRecurrence = (dueDate = ""): TaskRecurrence => {
   const dueDay = /^\d{4}-\d{2}-\d{2}/.test(dueDate) ? dueDate.slice(0, 10) : ""
   const start = dueDay && dueDay >= today() ? dueDay : today()
@@ -193,6 +200,8 @@ export function TaskCreateDialog({
     if (recurrenceFrequency === "weekly" && recurrenceWeekdays.length === 0) return "Выберите хотя бы один день недели"
     const startDate = recurrenceFrequency === "weekly" ? nearestWeekdayDate(recurrenceStart, recurrenceWeekdays) : recurrenceStart
     if (recurrenceEnd && recurrenceEnd < startDate) return "Дата окончания не может быть раньше даты начала"
+    const dueError = dueBeforeRecurrenceError(form.dueDate, startDate)
+    if (dueError) return dueError
     return { enabled: true, frequency: recurrenceFrequency, interval: 1, weekdays: recurrenceFrequency === "weekly" ? recurrenceWeekdays : [], startDate, endDate: recurrenceEnd }
   }
 
@@ -240,6 +249,9 @@ export function TaskCreateDialog({
       setRecurrenceStart(built.startDate)
       setRecurrenceEnabled(true)
       setRecurrenceOpen(false)
+    } else if (activeRecurrence) {
+      const dueError = dueBeforeRecurrenceError(form.dueDate, activeRecurrence.startDate)
+      if (dueError) return setError(dueError)
     }
     setError("")
     setPending(true)
