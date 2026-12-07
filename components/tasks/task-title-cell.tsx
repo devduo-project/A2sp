@@ -16,6 +16,13 @@ export type TaskRowActions = {
   onCopyLink: (row: TaskRow) => void
 }
 
+function formatCreatedAt(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskRowActions }) {
   const renaming = useRef(false)
   return (
@@ -105,6 +112,7 @@ export function TaskTitleCell({
   onCancelEdit: () => void
 }) {
   const title = row.title || "Без названия"
+  const createdLabel = formatCreatedAt(row.createdAt)
   const openTimer = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(openTimer.current), [])
   return (
@@ -131,6 +139,11 @@ export function TaskTitleCell({
               {title}
             </button>
           </div>
+        )}
+        {createdLabel && (
+          <time className="tasks-created-at" dateTime={row.createdAt} title="Дата постановки задачи" suppressHydrationWarning>
+            {createdLabel}
+          </time>
         )}
         {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
       </div>
