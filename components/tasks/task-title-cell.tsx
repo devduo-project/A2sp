@@ -1,0 +1,124 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { Archive, Check, CheckCircle2, Copy, Link2, MoreHorizontal, Pencil, X } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { isCompleted, type TaskRow } from "@/lib/task-list"
+
+export type TaskRowActions = {
+  onOpen: (row: TaskRow) => void
+  onComplete: (row: TaskRow) => void
+  onRename: (row: TaskRow) => void
+  onArchive: (row: TaskRow) => void
+  onDuplicate: (row: TaskRow) => void
+  onCopyLink: (row: TaskRow) => void
+}
+
+function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskRowActions }) {
+  const renaming = useRef(false)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="tasks-menu-trigger" aria-label={`Действия с задачей «${row.title || "Без названия"}»`}>
+          <MoreHorizontal aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="tasks-menu"
+        onCloseAutoFocus={(event) => {
+          // Keep focus in the inline title input instead of returning it to the menu button.
+          if (renaming.current) event.preventDefault()
+          renaming.current = false
+        }}
+      >
+        <DropdownMenuItem disabled={isCompleted(row.status)} onSelect={() => actions.onComplete(row)}>
+          <CheckCircle2 aria-hidden="true" />Отметить выполненной
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => { renaming.current = true; actions.onRename(row) }}>
+          <Pencil aria-hidden="true" />Переименовать
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => actions.onArchive(row)}>
+          <Archive aria-hidden="true" />Поместить в архив
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => actions.onDuplicate(row)}>
+          <Copy aria-hidden="true" />Дублировать
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => actions.onCopyLink(row)}>
+          <Link2 aria-hidden="true" />Копировать ссылку
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function TitleEditor({ initial, onSave, onCancel }: { initial: string; onSave: (title: string) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState(initial)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const trimmed = draft.trim()
+  const save = () => {
+    if (trimmed) onSave(trimmed)
+  }
+  useEffect(() => {
+    // Wait for the dropdown menu to finish closing so it cannot take focus back.
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 50)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return (
+    <div className="tasks-title-editor">
+      <Input
+        ref={inputRef}
+        value={draft}
+        aria-label="Название задачи"
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return
+          if (event.key === "Enter") {
+            event.preventDefault()
+            save()
+          } else if (event.key === "Escape") {
+            event.preventDefault()
+            onCancel()
+          }
+        }}
+      />
+      <button type="button" className="tasks-icon-button is-save" aria-label="Сохранить название" disabled={!trimmed} onClick={save}><Check aria-hidden="true" /></button>
+      <button type="button" className="tasks-icon-button" aria-label="Отменить редактирование" onClick={onCancel}><X aria-hidden="true" /></button>
+    </div>
+  )
+}
+
+export function TaskTitleCell({
+  row,
+  editing,
+  actions,
+  onSaveTitle,
+  onCancelEdit,
+}: {
+  row: TaskRow
+  editing: boolean
+  actions: TaskRowActions
+  onSaveTitle: (row: TaskRow, title: string) => void
+  onCancelEdit: () => void
+}) {
+  const title = row.title || "Без названия"
+  return (
+    <div className="tasks-title-cell">
+      <TaskActionsMenu row={row} actions={actions} />
+      <div className="tasks-title-body">
+        {editing ? (
+          <TitleEditor initial={row.title} onSave={(value) => onSaveTitle(row, value)} onCancel={onCancelEdit} />
+        ) : (
+          <div className="tasks-title-line">
+            <button type="button" className="tasks-title" title={title} onClick={() => actions.onOpen(row)}>{title}</button>
+            <button type="button" className="tasks-icon-button tasks-edit-trigger" aria-label="Редактировать название" onClick={() => actions.onRename(row)}><Pencil aria-hidden="true" /></button>
+          </div>
+        )}
+        {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
+      </div>
+    </div>
+  )
+}
