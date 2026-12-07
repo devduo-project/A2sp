@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type FormEvent } from "react"
 import useSWR, { useSWRConfig } from "swr"
-import { CalendarDays, Check, ChevronDown, CircleAlert, Link2, Paperclip, Repeat2, Search, UserRound, X } from "lucide-react"
+import { CalendarDays, Check, ChevronDown, CircleAlert, Link2, Repeat2, Search, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
 import { createLeadTask, publishLeadTaskDraft, saveLeadTaskDraft } from "@/app/actions/lead-records"
 import { getLeadTasks, updateLeadDetails, type LeadTaskRow } from "@/app/actions/lead-details"
@@ -309,7 +309,7 @@ export function TaskCreateDialog({
 
           <section className="task-create-attachments" aria-label="Вложения и связи">
             <div className="task-create-attachment-heading">
-              <span className="task-create-attachment-action"><Paperclip aria-hidden="true" /><AttachButton onFiles={(selected) => setFiles((current) => [...current, ...selected])}>Прикрепить файлы</AttachButton></span>
+              <span className="task-create-attachment-action"><AttachButton onFiles={(selected) => setFiles((current) => [...current, ...selected])}>Прикрепить файлы</AttachButton></span>
               <button type="button" className="task-create-link-action" onClick={() => setRelatedOpen(true)}><Link2 aria-hidden="true" />Связать с другой задачей</button>
             </div>
             {files.length > 0 && <FileList files={files} empty="" onRemove={(file) => setFiles((current) => current.filter((item) => item.id !== file.id))} />}
