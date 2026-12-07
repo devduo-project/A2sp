@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Archive, Check, CheckCircle2, Copy, Link2, MoreHorizontal, Pencil, X } from "lucide-react"
+import { Archive, Check, CheckCircle2, Copy, Link2, MoreVertical, Pencil, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -22,7 +22,7 @@ function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskRowActio
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="tasks-menu-trigger" aria-label={`Действия с задачей «${row.title || "Без названия"}»`}>
-          <MoreHorizontal aria-hidden="true" />
+          <MoreVertical aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -105,6 +105,8 @@ export function TaskTitleCell({
   onCancelEdit: () => void
 }) {
   const title = row.title || "Без названия"
+  const openTimer = useRef<number>(undefined)
+  useEffect(() => () => window.clearTimeout(openTimer.current), [])
   return (
     <div className="tasks-title-cell">
       <TaskActionsMenu row={row} actions={actions} />
@@ -113,8 +115,21 @@ export function TaskTitleCell({
           <TitleEditor initial={row.title} onSave={(value) => onSaveTitle(row, value)} onCancel={onCancelEdit} />
         ) : (
           <div className="tasks-title-line">
-            <button type="button" className="tasks-title" title={title} onClick={() => actions.onOpen(row)}>{title}</button>
-            <button type="button" className="tasks-icon-button tasks-edit-trigger" aria-label="Редактировать название" onClick={() => actions.onRename(row)}><Pencil aria-hidden="true" /></button>
+            <button
+              type="button"
+              className="tasks-title"
+              title={`${title} — двойной щелчок для переименования`}
+              onClick={(event) => {
+                if (event.detail > 1) return
+                openTimer.current = window.setTimeout(() => actions.onOpen(row), 250)
+              }}
+              onDoubleClick={() => {
+                window.clearTimeout(openTimer.current)
+                actions.onRename(row)
+              }}
+            >
+              {title}
+            </button>
           </div>
         )}
         {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
