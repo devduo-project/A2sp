@@ -194,6 +194,7 @@ function mergeTaskMeta(stored: Record<string, TaskMeta> | undefined, input: unkn
     const before = stored?.[key]?.status
     if (before && before !== status) entries.push(historyEntry(`Изменён статус задачи №${key}`, before, status))
   }
+  for (const [key, meta] of Object.entries(stored ?? {})) if (!(key in result)) result[key] = meta
   return result
 }
 
@@ -298,7 +299,10 @@ export async function updateLeadDetails(leadId: string, patch: LeadDetailsPatch)
         const communicationIds = new Set((details.communications ?? []).map((communication) => communication.id))
         for (const [taskId, meta] of Object.entries(details.taskMeta)) {
           const executorId = ownerById.get(taskId)
-          if (executorId === undefined) throw new Error("Задача не принадлежит этому лиду")
+          if (executorId === undefined) {
+            delete details.taskMeta[taskId]
+            continue
+          }
           const assigned = [executorId, ...(meta.coExecutors ?? []), ...(meta.observers ?? [])].filter(Boolean)
           if (new Set(assigned).size !== assigned.length) throw new Error("Сотрудник уже назначен в другой роли")
           if (meta.communicationId && !communicationIds.has(meta.communicationId)) throw new Error("Коммуникация не принадлежит этому лиду")
