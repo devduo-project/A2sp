@@ -2,30 +2,32 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { ArrowUpRight, CalendarDays, Plus, RotateCcw, Search, UserRound } from "lucide-react"
+import { ChevronDown, Plus, Repeat, RotateCcw, Search } from "lucide-react"
 import { getAllTasks } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
+import { DeadlineFilter, ExecutorFilter, PriorityFilter } from "@/components/tasks/task-filters"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { employees } from "@/lib/employees"
-import { formatDateTime, taskContexts, taskStatusLabel } from "@/lib/lead-details"
+import { taskContexts, taskStatusLabel } from "@/lib/lead-details"
 import { employeeId, qualificationTaskTitle, type QualificationTaskMap } from "@/lib/qualification-task"
 import {
   contextFilterOptions,
-  deadlineOptions,
+  describeRecurrence,
   emptyTaskFilters,
   filterTasks,
+  formatDay,
+  formatDueTime,
   isCompleted,
   isOverdue,
   participationOptions,
   regularRow,
   statusFilterOptions,
   systemRow,
-  type Deadline,
   type Participation,
   type TaskFilters,
   type TaskRow,
@@ -41,6 +43,54 @@ function FilterSelect({ label, value, options, onChange }: { label: string; valu
       <SelectTrigger aria-label={label} className="tasks-filter-select"><SelectValue /></SelectTrigger>
       <SelectContent><SelectGroup>{options.map((option) => <SelectItem key={option.id} value={option.id}>{option.label}</SelectItem>)}</SelectGroup></SelectContent>
     </Select>
+  )
+}
+
+
+function DeadlineCell({ row }: { row: TaskRow }) {
+  if (row.recurrence) {
+    return (
+      <div className="tasks-deadline">
+        <span className="tasks-recurrence"><Repeat aria-hidden="true" /><span>{describeRecurrence(row.recurrence)}</span></span>
+        <span className="tasks-deadline-sub">С {formatDay(row.recurrence.startDate)}</span>
+      </div>
+    )
+  }
+  const day = formatDay(row.dueDate)
+  if (!day) return <span className="tasks-muted">Без срока</span>
+  const time = formatDueTime(row.dueDate)
+  return (
+    <div className="tasks-deadline">
+      <span className={cn(isOverdue(row) && "is-overdue")}>{day}{time && <span className="tasks-deadline-time">{time}</span>}</span>
+      {isOverdue(row) && <span className="tasks-deadline-sub is-overdue">Просрочено</span>}
+    </div>
+  )
+}
+
+function ParticipantsCell({ row }: { row: TaskRow }) {
+  const [expanded, setExpanded] = useState(false)
+  const observer = row.observers[0]
+  const extras = [
+    ...row.coExecutors.filter((name) => name !== row.executor).map((name) => ({ role: "Соисполнитель", name })),
+    ...row.observers.slice(1).map((name) => ({ role: "Наблюдатель", name })),
+  ].filter((item, index, list) => list.findIndex((other) => other.role === item.role && other.name === item.name) === index)
+  return (
+    <div className="tasks-people">
+      <p><span>Исполнитель:</span> {row.executor || "не указан"}</p>
+      <p><span>Постановщик:</span> {row.creator}</p>
+      <p><span>Наблюдатель:</span> {observer ?? <em className="tasks-muted">не назначен</em>}</p>
+      {extras.length > 0 && (
+        <>
+          <button type="button" className="tasks-more" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+            Другие участники
+            <ChevronDown aria-hidden="true" />
+          </button>
+          <div className="tasks-more-panel" data-open={expanded}>
+            <div>{extras.map((item) => <p key={`${item.role}-${item.name}`}><span>{item.role}:</span> {item.name}</p>)}</div>
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -113,45 +163,52 @@ export function TasksPage({
           <FilterSelect label="Моя роль в задаче" value={filters.participation} options={participationOptions} onChange={(value) => update({ participation: value as Participation })} />
           <FilterSelect label="Статус" value={filters.status} options={statusFilterOptions} onChange={(status) => update({ status })} />
           <FilterSelect label="Контекст" value={filters.context} options={contextFilterOptions} onChange={(context) => update({ context })} />
-          <FilterSelect label="Исполнитель" value={filters.executor} options={[{ id: "all", label: "Все исполнители" }, ...employees.map((name) => ({ id: name, label: name }))]} onChange={(executor) => update({ executor })} />
-          <FilterSelect label="Крайний срок" value={filters.deadline} options={deadlineOptions} onChange={(deadline) => update({ deadline: deadline as Deadline })} />
+          <PriorityFilter value={filters.priorities} onChange={(priorities) => update({ priorities })} />
+          <DeadlineFilter value={filters.deadline} onChange={(deadline) => update({ deadline })} />
+          <ExecutorFilter value={filters.executors} onChange={(executors) => update({ executors })} />
           {hasFilters && <Button type="button" variant="ghost" onClick={() => setFilters(emptyTaskFilters)}><RotateCcw data-icon="inline-start" />Сбросить</Button>}
         </div>
       </div>
 
       <p className="tasks-count" aria-live="polite">{isLoading ? "Загрузка задач…" : `Показано: ${visible.length} из ${rows.length}`}</p>
 
-      <div className="tasks-list" aria-label="Список задач">
+      <div className="tasks-table-wrap" aria-label="Список задач">
         {error && <div className="tasks-empty" role="alert"><p>Не удалось загрузить задачи</p><Button type="button" variant="outline" onClick={() => void mutate()}>Повторить</Button></div>}
-        {visible.map((row) => (
-          <article key={row.key} className={cn("tasks-row", isCompleted(row.status) && "is-done")}>
-            <button type="button" className="tasks-row-main" onClick={() => openRow(row)}>
-              <span className="tasks-row-title">
-                {row.title || "Без названия"}
-                {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
-              </span>
-              <span className="tasks-row-meta">
-                <span><UserRound aria-hidden="true" />{row.executor || "Исполнитель не указан"}</span>
-                {row.priority && <span>Приоритет: {row.priority}</span>}
-                <span className={cn(isOverdue(row) && "is-overdue")}>
-                  <CalendarDays aria-hidden="true" />
-                  {row.dueDate ? formatDateTime(row.dueDate) : "Без срока"}
-                  {isOverdue(row) && " · просрочено"}
-                </span>
-              </span>
-            </button>
-            <div className="tasks-row-side">
-              <Badge variant="outline">{contextLabel(row.context)}</Badge>
-              <span className="tasks-status" data-status={row.status}>{taskStatusLabel(row.status)}</span>
-            </div>
-            {row.entity && (
-              <button type="button" className="tasks-row-entity" onClick={() => openEntity(row)}>
-                <span>{row.entity.kind === "lead" ? "Лид" : "Сделка"}: {row.entity.name}</span>
-                <ArrowUpRight aria-hidden="true" />
-              </button>
-            )}
-          </article>
-        ))}
+        {visible.length > 0 && (
+          <table className="tasks-table">
+            <thead>
+              <tr>
+                <th scope="col" className="col-title">Название и статус</th>
+                <th scope="col" className="col-deadline">Сроки</th>
+                <th scope="col" className="col-people">Участники</th>
+                <th scope="col" className="col-context">Контекст</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.key} className={cn(isCompleted(row.status) && "is-done")}>
+                  <td className="col-title">
+                    <button type="button" className="tasks-title" onClick={() => openRow(row)}>{row.title || "Без названия"}</button>
+                    <div className="tasks-title-badges">
+                      <span className="tasks-status" data-status={row.status}>{taskStatusLabel(row.status)}</span>
+                      {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
+                    </div>
+                  </td>
+                  <td className="col-deadline"><DeadlineCell row={row} /></td>
+                  <td className="col-people"><ParticipantsCell row={row} /></td>
+                  <td className="col-context">
+                    <span className="tasks-context-label">{contextLabel(row.context)}</span>
+                    {row.entity && (
+                      <button type="button" className="tasks-row-entity" onClick={() => openEntity(row)}>
+                        <span>{row.entity.name}</span>
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         {!isLoading && !error && visible.length === 0 && (
           <div className="tasks-empty">
             <p>{rows.length === 0 ? "Задач пока нет" : "Нет задач по выбранным условиям"}</p>
