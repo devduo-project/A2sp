@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Lead } from "@/components/lead-card"
 import type { SaveLead } from "@/components/lead-detail/use-lead-save"
-import { DRAFT_STATUS, formatDateTime, taskStatuses, type TaskStatus } from "@/lib/lead-details"
+import { DRAFT_STATUS, formatDateTime, taskStatuses, taskStatusLabel, type TaskStatus } from "@/lib/lead-details"
 import { qualificationTaskTitle, type QualificationTask, type RelatedTask } from "@/lib/qualification-task"
 
 export function TasksTab({
@@ -115,7 +115,7 @@ export function TasksTab({
                       ) : (
                         <Select value={meta?.status ?? "Новая"} onValueChange={(status) => changeStatus(task.id, status)} disabled={updating === task.id}>
                           <SelectTrigger size="sm" aria-label={`Статус задачи ${task.title}`} data-status={meta?.status ?? "Новая"}><SelectValue /></SelectTrigger>
-                          <SelectContent><SelectGroup>{taskStatuses.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectGroup></SelectContent>
+                          <SelectContent><SelectGroup>{taskStatuses.map((status) => <SelectItem key={status} value={status}>{taskStatusLabel(status)}</SelectItem>)}</SelectGroup></SelectContent>
                         </Select>
                       )}
                     </td>
