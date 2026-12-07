@@ -31,7 +31,8 @@ import { duplicateLead } from "@/app/actions/leads"
 import type { SavedContact } from "@/app/actions/lead-records"
 import type { SavedCompany } from "@/app/actions/companies"
 import { FloatingNavbar, type FloatingNavbarItem } from "@/components/floating-navbar"
-import { boblak, lapshinov, muslim, tokarev } from "@/lib/employees"
+import { muslim } from "@/lib/employees"
+import { deals } from "@/lib/deals"
 import { leadServices } from "@/lib/lead-services"
 import { leadStages, leadStageColors, type LeadStage } from "@/lib/lead-stages"
 import { moveLead } from "@/app/actions/leads"
@@ -108,7 +109,6 @@ function matchesSearch(record: unknown, terms: string[]) {
 }
 
 const navItems: FloatingNavbarItem[] = [{ label: "Лиды", value: "leads" }, { label: "Сделки", value: "deals" }, { label: "Контакты", value: "contacts" }, { label: "Компании", value: "companies" }]
-const deals = [{ id: "СД-24012", company: "ООО «БалтСтрой»", service: "Обследование здания", stage: "Полевые работы", value: "₽ 3 200 000", dates: "01.10 — 28.11.2024", owner: boblak }, { id: "СД-24008", company: "ГК «Речной порт»", service: "Расчёт конструкций", stage: "Согласование результата", value: "₽ 1 840 000", dates: "15.09 — 12.11.2024", owner: tokarev }, { id: "СД-23994", company: "«Каменный берег»", service: "Техническое обследование", stage: "Камеральные работы", value: "₽ 980 000", dates: "02.09 — 18.10.2024", owner: lapshinov }]
 const production = ["Подготовка работ", "Полевые работы", "Камеральные работы", "Согласование результата", "Закрывающие документы", "Ожидание финальной оплаты", "Завершена"]
 
 function IconButton({ label, children, onClick }: { label: string; children: React.ReactNode; onClick?: () => void }) { return <Button aria-label={label} title={label} variant="ghost" size="icon" onClick={onClick}>{children}</Button> }

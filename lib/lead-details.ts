@@ -50,6 +50,8 @@ export type TaskMeta = {
   source?: TaskSource
   recurrence?: TaskRecurrence
   context?: TaskContext
+  leadId?: string
+  dealId?: string
   linkedTaskIds?: number[]
 }
 

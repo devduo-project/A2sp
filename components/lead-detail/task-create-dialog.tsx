@@ -6,6 +6,9 @@ import { CalendarDays, Check, ChevronDown, CircleAlert, Link2, Repeat2, Search, 
 import { toast } from "sonner"
 import { createLeadTask, publishLeadTaskDraft, saveLeadTaskDraft } from "@/app/actions/lead-records"
 import { getLeadTasks, updateLeadDetails, type LeadTaskRow } from "@/app/actions/lead-details"
+import { getLeads } from "@/app/actions/leads"
+import { TaskEntitySearch } from "@/components/lead-detail/task-entity-search"
+import { deals } from "@/lib/deals"
 import type { Lead } from "@/components/lead-card"
 import { AttachButton, FileList } from "@/components/lead-detail/file-list"
 import { EmployeePicker, initials } from "@/components/lead-detail/employee-picker"
@@ -28,6 +31,8 @@ type TaskFormState = {
   title: string
   description: string
   context: TaskContext
+  leadId: string
+  dealId: string
   dueDate: string
   priority: string
   executor: string
@@ -67,6 +72,8 @@ export function TaskCreateDialog({
     title: draft?.title ?? "",
     description: draft?.description ?? "",
     context: draftMeta?.context ?? initialContext,
+    leadId: draft ? draftMeta?.leadId ?? "" : lead.id.startsWith("INT-") ? "" : lead.id,
+    dealId: draftMeta?.dealId ?? "",
     dueDate: draft?.dueDate ?? "",
     priority: draft?.priority ?? "Средний",
     executor: draft ? draft.owner : lead.owner || "",
@@ -94,6 +101,14 @@ export function TaskCreateDialog({
     activeLead.id.startsWith("INT-") ? null : ["lead-tasks", activeLead.id],
     ([, leadId]) => getLeadTasks(leadId).catch(() => [] as LeadTaskRow[]),
   )
+  const { data: allLeads, isLoading: leadsLoading, error: leadsError } = useSWR(form.context === "lead" ? "task-dialog-leads" : null, () => getLeads())
+  const leadOptions = useMemo(
+    () => (allLeads ?? []).map((item) => ({ id: item.id, company: item.company, objectName: item.objectName, service: item.request })),
+    [allLeads],
+  )
+  const dealOptions = useMemo(() => deals.map((item) => ({ id: item.id, company: item.company, objectName: item.objectName, service: item.service })), [])
+  const [entityKind, setEntityKind] = useState<"lead" | "deal">(form.context === "deal" ? "deal" : "lead")
+  const entityOpen = form.context === "lead" || form.context === "deal"
   const tasks = useMemo(() => allTasks.filter((item) => item.id !== draft?.id), [allTasks, draft?.id])
   const taskMeta = activeLead.details?.taskMeta ?? {}
   const communications = activeLead.details?.communications ?? []
@@ -112,6 +127,12 @@ export function TaskCreateDialog({
   const toggleLinked = (id: number) => setLinkedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
 
   const updateForm = (patch: Partial<TaskFormState>) => setForm((current) => ({ ...current, ...patch }))
+
+  const selectContext = (context: TaskContext) => {
+    if (context === form.context) return
+    if (context === "lead" || context === "deal") setEntityKind(context)
+    updateForm({ context, leadId: "", dealId: "" })
+  }
 
   const selectSourceType = (sourceType: Exclude<TaskFormState["sourceType"], "">) => {
     setForm((current) => {
@@ -189,6 +210,8 @@ export function TaskCreateDialog({
         observers: form.observers,
         attachments: files,
         context: form.context,
+        ...(form.context === "lead" && form.leadId ? { leadId: form.leadId } : {}),
+        ...(form.context === "deal" && form.dealId ? { dealId: form.dealId } : {}),
         linkedTaskIds: linkedIds,
         ...(source?.type === "communication" ? { communicationId: source.id } : {}),
         ...(source ? { source } : {}),
@@ -257,11 +280,40 @@ export function TaskCreateDialog({
             <legend>Контекст:</legend>
             {taskContexts.map((item) => (
               <label key={item.id}>
-                <input type="checkbox" checked={form.context === item.id} onChange={() => updateForm({ context: item.id })} />
+                <input type="checkbox" checked={form.context === item.id} onChange={() => selectContext(item.id)} />
                 {item.label}
               </label>
             ))}
           </fieldset>
+          <div className="task-create-entity" data-open={entityOpen} inert={!entityOpen}>
+            <div className="task-create-entity-inner">
+              {entityKind === "lead" ? (
+                <TaskEntitySearch
+                  key="lead"
+                  label="Выбрать лид"
+                  placeholder="Выбрать лид"
+                  emptyText="Лиды не найдены"
+                  options={leadOptions}
+                  value={form.leadId}
+                  loading={leadsLoading}
+                  failed={Boolean(leadsError)}
+                  fallbackLabel={(id) => `Лид ${id}`}
+                  onChange={(leadId) => updateForm({ leadId })}
+                />
+              ) : (
+                <TaskEntitySearch
+                  key="deal"
+                  label="Выбрать сделку"
+                  placeholder="Выбрать сделку"
+                  emptyText="Сделки не найдены"
+                  options={dealOptions}
+                  value={form.dealId}
+                  fallbackLabel={(id) => `Сделка ${id}`}
+                  onChange={(dealId) => updateForm({ dealId })}
+                />
+              )}
+            </div>
+          </div>
         </DialogHeader>
         <form onSubmit={submit} className="task-create-form">
           <div className="task-create-grid task-create-three-col">
