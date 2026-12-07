@@ -186,7 +186,9 @@ export function TaskCreateDialog({
       onCreated()
       onOpenChange(false)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Не удалось создать задачу")
+      const message = caught instanceof Error ? caught.message : ""
+      const masked = !message || message.startsWith("An error occurred in the Server Components render")
+      setError(masked ? "Не удалось создать задачу. Попробуйте ещё раз." : message)
     } finally {
       setPending(false)
     }
