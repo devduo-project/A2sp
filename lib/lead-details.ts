@@ -3,7 +3,17 @@ export const OTHER_REQUEST = "Другой запрос"
 export const HISTORY_LIMIT = 500
 
 export const taskStatuses = ["Новая", "В работе", "Выполнена"] as const
-export type TaskStatus = (typeof taskStatuses)[number]
+export const DRAFT_STATUS = "Черновик" as const
+export type TaskStatus = (typeof taskStatuses)[number] | typeof DRAFT_STATUS
+
+export const taskContexts = [
+  { id: "lead", label: "Лиды" },
+  { id: "deal", label: "Сделки" },
+  { id: "personal", label: "Личная задача" },
+  { id: "internal", label: "Внутренняя" },
+] as const
+export type TaskContext = (typeof taskContexts)[number]["id"]
+export const taskContextLabel = (context: TaskContext | undefined) => taskContexts.find((item) => item.id === context)?.label
 
 export const communicationTypes = ["Звонок", "Электронное письмо", "Переписка", "Другое"] as const
 export type CommunicationType = (typeof communicationTypes)[number]
@@ -39,6 +49,8 @@ export type TaskMeta = {
   attachments?: StoredFile[]
   source?: TaskSource
   recurrence?: TaskRecurrence
+  context?: TaskContext
+  linkedTaskIds?: number[]
 }
 
 export type HistoryEntry = { id: string; at: string; actor: string; text: string; from?: string; to?: string }

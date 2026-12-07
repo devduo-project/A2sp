@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Lead } from "@/components/lead-card"
 import type { SaveLead } from "@/components/lead-detail/use-lead-save"
-import { formatDateTime, taskStatuses, type TaskStatus } from "@/lib/lead-details"
+import { DRAFT_STATUS, formatDateTime, taskStatuses, type TaskStatus } from "@/lib/lead-details"
 import { qualificationTaskTitle, type QualificationTask, type RelatedTask } from "@/lib/qualification-task"
 
 export function TasksTab({
@@ -19,6 +19,7 @@ export function TasksTab({
   save,
   focusId,
   onCreate,
+  onOpenDraft,
   onOpenCommunication,
   systemTask,
   relatedTasks = [],
@@ -31,6 +32,7 @@ export function TasksTab({
   save: SaveLead
   focusId?: number
   onCreate: () => void
+  onOpenDraft: (task: LeadTaskRow) => void
   onOpenCommunication: (id: string) => void
   systemTask?: QualificationTask
   relatedTasks?: RelatedTask[]
@@ -90,7 +92,9 @@ export function TasksTab({
                 return (
                   <tr key={task.id} id={`ld-task-${task.id}`} data-focused={focusId === task.id || undefined}>
                     <td>
-                      <strong>{task.title}</strong>
+                      {meta?.status === DRAFT_STATUS
+                        ? <button type="button" className="ld-link ld-draft-link" onClick={() => onOpenDraft(task)}><strong>{task.title || "Без названия"}</strong></button>
+                        : <strong>{task.title}</strong>}
                       {task.description && <p className="ld-muted">{task.description}</p>}
                       <div className="ld-task-tags">
                         <Badge variant="secondary">{task.priority}</Badge>
@@ -106,10 +110,14 @@ export function TasksTab({
                     <td suppressHydrationWarning>{task.dueDate ? formatDateTime(task.dueDate) : "—"}</td>
                     <td>{task.owner || "—"}</td>
                     <td>
-                      <Select value={meta?.status ?? "Новая"} onValueChange={(status) => changeStatus(task.id, status)} disabled={updating === task.id}>
-                        <SelectTrigger size="sm" aria-label={`Статус задачи ${task.title}`} data-status={meta?.status ?? "Новая"}><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectGroup>{taskStatuses.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectGroup></SelectContent>
-                      </Select>
+                      {meta?.status === DRAFT_STATUS ? (
+                        <Badge variant="outline" className="ld-draft-badge">{DRAFT_STATUS}</Badge>
+                      ) : (
+                        <Select value={meta?.status ?? "Новая"} onValueChange={(status) => changeStatus(task.id, status)} disabled={updating === task.id}>
+                          <SelectTrigger size="sm" aria-label={`Статус задачи ${task.title}`} data-status={meta?.status ?? "Новая"}><SelectValue /></SelectTrigger>
+                          <SelectContent><SelectGroup>{taskStatuses.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectGroup></SelectContent>
+                        </Select>
+                      )}
                     </td>
                   </tr>
                 )

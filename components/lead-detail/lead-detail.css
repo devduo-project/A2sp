@@ -162,6 +162,21 @@
 .task-create-source-results button { cursor: pointer; }
 .task-create-source-results button:hover { background: var(--accent); }
 .task-create-source-empty { margin: 0; padding: 12px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; }
+.task-create-context { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 8px 0 0; padding: 0; border: 0; color: var(--primary); font-size: 13px; }
+.task-create-context legend { float: left; margin-right: 12px; padding: 0; color: var(--muted-foreground); font-size: 13px; font-weight: 600; }
+.task-create-context label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.task-create-context input { accent-color: var(--primary); }
+.task-create-select-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.task-create-description { min-height: 96px; resize: vertical; }
+.task-create-attachment-heading { flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.task-create-attachment-action { display: inline-flex; align-items: center; gap: 8px; }
+.task-create-attachment-action > svg, .task-create-link-action > svg { width: 17px; height: 17px; color: var(--muted-foreground); flex: none; }
+.task-create-link-action { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; color: var(--primary); font-size: 14px; font-weight: 600; cursor: pointer; }
+.task-create-link-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.task-create-linked { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.ld-tab-card { display: flex; flex-direction: column; gap: 12px; }
+.ld-draft-link { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.ld-draft-badge { border-style: dashed; color: var(--muted-foreground); }
 .task-create-error { margin: 0; color: var(--destructive); font-size: 13px; }
 .task-create-footer { gap: 8px; padding-top: 4px; }
 @media (max-width: 680px) {
