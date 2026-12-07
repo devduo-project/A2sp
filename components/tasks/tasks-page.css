@@ -45,7 +45,7 @@
 .tasks-table .col-deadline { width: 16%; }
 .tasks-table .col-people { width: 24%; }
 .tasks-table .col-context { width: 22%; }
-.tasks-table tr.is-done .tasks-title { color: var(--muted-foreground); text-decoration: line-through; }
+.tasks-table tr.is-done .tasks-title { color: var(--muted-foreground); }
 .tasks-title { display: block; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.35; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .tasks-title:hover { color: var(--ring); text-decoration: underline; text-underline-offset: 3px; }
 .tasks-title-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
