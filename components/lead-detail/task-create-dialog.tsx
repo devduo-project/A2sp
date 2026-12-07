@@ -42,8 +42,31 @@ type TaskFormState = {
   sourceId: string
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
-const newRecurrence = (): TaskRecurrence => ({ enabled: true, frequency: "weekly", interval: 1, weekdays: [1], startDate: today(), endDate: "" })
+const pad = (value: number) => String(value).padStart(2, "0")
+const toDateString = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+const today = () => toDateString(new Date())
+const parseDate = (value: string) => new Date(`${value}T00:00:00`)
+const weekdayIndex = (value: string) => (parseDate(value).getDay() + 6) % 7
+
+// Returns the first date on or after `from` (never earlier than today) that falls on one of the given weekdays (0 = Пн).
+const nearestWeekdayDate = (from: string, days: number[]) => {
+  const floor = today()
+  const base = !from || from < floor ? floor : from
+  if (days.length === 0 || days.includes(weekdayIndex(base))) return from && from >= floor ? from : base
+  const date = parseDate(base)
+  for (let step = 0; step < 7; step += 1) {
+    if (days.includes(weekdayIndex(toDateString(date)))) return toDateString(date)
+    date.setDate(date.getDate() + 1)
+  }
+  return base
+}
+
+const newRecurrence = (dueDate = ""): TaskRecurrence => {
+  const dueDay = /^\d{4}-\d{2}-\d{2}/.test(dueDate) ? dueDate.slice(0, 10) : ""
+  const start = dueDay && dueDay >= today() ? dueDay : today()
+  const weekdays = dueDay ? [weekdayIndex(start)] : [1]
+  return { enabled: true, frequency: "weekly", interval: 1, weekdays, startDate: nearestWeekdayDate(start, weekdays), endDate: "" }
+}
 
 export function TaskCreateDialog({
   lead,
@@ -154,16 +177,33 @@ export function TaskCreateDialog({
     setRecurrenceOpen(true)
   }
 
+  const toggleWeekday = (index: number) => {
+    const next = recurrenceWeekdays.includes(index) ? recurrenceWeekdays.filter((item) => item !== index) : [...recurrenceWeekdays, index].sort()
+    setRecurrenceWeekdays(next)
+    if (next.length > 0) setRecurrenceStart((current) => nearestWeekdayDate(current, next))
+  }
+
+  const selectFrequency = (frequency: Frequency) => {
+    setRecurrenceFrequency(frequency)
+    if (frequency === "weekly" && recurrenceWeekdays.length > 0) setRecurrenceStart((current) => nearestWeekdayDate(current, recurrenceWeekdays))
+  }
+
+  const buildRecurrence = (): TaskRecurrence | string => {
+    if (!recurrenceStart) return "Укажите дату начала повторения"
+    if (recurrenceFrequency === "weekly" && recurrenceWeekdays.length === 0) return "Выберите хотя бы один день недели"
+    const startDate = recurrenceFrequency === "weekly" ? nearestWeekdayDate(recurrenceStart, recurrenceWeekdays) : recurrenceStart
+    if (recurrenceEnd && recurrenceEnd < startDate) return "Дата окончания не может быть раньше даты начала"
+    return { enabled: true, frequency: recurrenceFrequency, interval: 1, weekdays: recurrenceFrequency === "weekly" ? recurrenceWeekdays : [], startDate, endDate: recurrenceEnd }
+  }
+
   const saveRecurrence = () => {
-    if (recurrenceFrequency === "weekly" && recurrenceWeekdays.length === 0) {
-      setError("Выберите хотя бы один день недели")
+    const built = buildRecurrence()
+    if (typeof built === "string") {
+      setError(built)
       return
     }
-    if (recurrenceEnd && recurrenceEnd < recurrenceStart) {
-      setError("Дата окончания не может быть раньше даты начала")
-      return
-    }
-    setRecurrence({ enabled: true, frequency: recurrenceFrequency, interval: 1, weekdays: recurrenceFrequency === "weekly" ? recurrenceWeekdays : [], startDate: recurrenceStart, endDate: recurrenceEnd })
+    setRecurrence(built)
+    setRecurrenceStart(built.startDate)
     setRecurrenceEnabled(true)
     setRecurrenceOpen(false)
     setError("")
@@ -183,14 +223,23 @@ export function TaskCreateDialog({
       return
     }
     setRecurrenceEnabled(true)
-    openRecurrence(newRecurrence())
+    openRecurrence(newRecurrence(form.dueDate))
   }
 
   const persist = async (asDraft: boolean) => {
-    if (recurrenceOpen) return setError("Сохраните или отмените настройки повторения")
     if (!asDraft) {
       if (!form.title.trim()) return setError("Укажите название задачи")
       if (!form.executor) return setError("Выберите исполнителя")
+    }
+    let activeRecurrence = recurrence
+    if (recurrenceOpen) {
+      const built = buildRecurrence()
+      if (typeof built === "string") return setError(built)
+      activeRecurrence = built
+      setRecurrence(built)
+      setRecurrenceStart(built.startDate)
+      setRecurrenceEnabled(true)
+      setRecurrenceOpen(false)
     }
     setError("")
     setPending(true)
@@ -215,7 +264,7 @@ export function TaskCreateDialog({
         linkedTaskIds: linkedIds,
         ...(source?.type === "communication" ? { communicationId: source.id } : {}),
         ...(source ? { source } : {}),
-        ...(recurrence ? { recurrence } : {}),
+        ...(activeRecurrence ? { recurrence: activeRecurrence } : {}),
       }
       const nextCommunications = !asDraft && source?.type === "communication"
         ? [{ id: source.id, taskIds: [id] } as Communication]
@@ -399,14 +448,14 @@ export function TaskCreateDialog({
             {recurrenceOpen && (
               <div className="task-create-recurrence-panel">
                 <label className="task-create-field task-create-frequency"><span className="task-create-label">Повторять</span>
-                  <Select value={recurrenceFrequency} onValueChange={(value) => setRecurrenceFrequency(value as Frequency)}>
+                  <Select value={recurrenceFrequency} onValueChange={(value) => selectFrequency(value as Frequency)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent><SelectGroup>
                       <SelectItem value="daily">Каждый день</SelectItem><SelectItem value="weekly">Каждую неделю</SelectItem><SelectItem value="monthly">Каждый месяц</SelectItem><SelectItem value="yearly">Каждый год</SelectItem>
                     </SelectGroup></SelectContent>
                   </Select>
                 </label>
-                {recurrenceFrequency === "weekly" && <fieldset className="task-create-weekdays"><legend className="task-create-label">Дни недели</legend><div>{weekdays.map((day, index) => <button key={day} type="button" aria-pressed={recurrenceWeekdays.includes(index)} onClick={() => setRecurrenceWeekdays((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index].sort())}>{day}</button>)}</div></fieldset>}
+                {recurrenceFrequency === "weekly" && <fieldset className="task-create-weekdays"><legend className="task-create-label">Дни недели</legend><div>{weekdays.map((day, index) => <button key={day} type="button" aria-pressed={recurrenceWeekdays.includes(index)} onClick={() => toggleWeekday(index)}>{day}</button>)}</div></fieldset>}
                 <label className="task-create-field"><span className="task-create-label">Дата начала</span><span className="task-create-input-icon"><CalendarDays aria-hidden="true" /><Input type="date" value={recurrenceStart} onChange={(event) => setRecurrenceStart(event.target.value)} /></span></label>
                 <label className="task-create-field"><span className="task-create-label">Дата окончания</span><span className="task-create-input-icon"><CalendarDays aria-hidden="true" /><Input type="date" value={recurrenceEnd} onChange={(event) => setRecurrenceEnd(event.target.value)} /></span><span className="task-create-never"><input type="checkbox" checked={!recurrenceEnd} onChange={(event) => setRecurrenceEnd(event.target.checked ? "" : recurrenceStart)} />Никогда</span></label>
                 <div className="task-create-recurrence-actions"><Button type="button" variant="outline" size="sm" onClick={cancelRecurrence}>Отмена</Button><Button type="button" size="sm" onClick={saveRecurrence}>Сохранить</Button></div>
