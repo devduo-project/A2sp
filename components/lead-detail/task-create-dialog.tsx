@@ -220,15 +220,26 @@ export function TaskCreateDialog({
       const nextCommunications = !asDraft && source?.type === "communication"
         ? [{ id: source.id, taskIds: [id] } as Communication]
         : undefined
-      const updated = await updateLeadDetails(activeLead.id, {
-        notes: [asDraft ? `Сохранён черновик задачи: ${form.title.trim() || "без названия"}` : `Создана задача: ${form.title.trim()}`],
-        details: {
-          taskMeta: { ...taskMeta, [id]: nextMeta },
-          ...(nextCommunications ? { communications: nextCommunications } : {}),
-        },
-      })
-      handleLeadUpdated(updated)
+      let metaSaved = true
+      try {
+        const updated = await updateLeadDetails(activeLead.id, {
+          notes: [asDraft ? `Сохранён черновик задачи: ${form.title.trim() || "без названия"}` : `Создана задача: ${form.title.trim()}`],
+          details: {
+            taskMeta: { [id]: nextMeta },
+            ...(nextCommunications ? { communications: nextCommunications } : {}),
+          },
+        })
+        handleLeadUpdated(updated)
+      } catch {
+        metaSaved = false
+      }
       await mutateCache(["lead-tasks", activeLead.id])
+      if (!metaSaved) {
+        toast.warning("Задача создана, но соисполнители, повтор и вложения не сохранились. Откройте задачу и укажите их заново.")
+        onCreated(id)
+        onOpenChange(false)
+        return
+      }
       toast.success(asDraft ? "Черновик сохранён" : "Задача создана")
       onCreated(id)
       onOpenChange(false)
