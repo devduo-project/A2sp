@@ -118,3 +118,33 @@
   .tasks-filter-select { min-width: 0; flex: 1 1 140px; }
   .tasks-detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.tasks-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.tasks-sort:hover {
+  background: rgba(15, 38, 80, 0.06);
+}
+
+.tasks-sort:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.tasks-sort svg {
+  width: 14px;
+  height: 14px;
+}

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react"
 import useSWR from "swr"
-import { ChevronDown, Plus, Repeat, RotateCcw, Search } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Repeat, RotateCcw, Search } from "lucide-react"
 import { toast } from "sonner"
 import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
@@ -120,6 +120,7 @@ export function TasksPage({
   const [archivedKeys, setArchivedKeys] = useState<string[]>([])
   const [copies, setCopies] = useState<TaskListItem[]>([])
   const [editingKey, setEditingKey] = useState<string | null>(null)
+  const [createdSort, setCreatedSort] = useState<"desc" | "asc">("desc")
   const copyCounter = useRef(0)
 
   const rows = useMemo<TaskRow[]>(() => {
@@ -133,8 +134,8 @@ export function TasksPage({
     return [...regular, ...system]
       .filter((row) => !archivedKeys.includes(row.key))
       .map((row) => ({ ...row, title: titleOverrides[row.key] ?? row.title, status: statusOverrides[row.key] ?? row.status }))
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-  }, [items, copies, systemTasks, leads, archivedKeys, titleOverrides, statusOverrides])
+      .sort((a, b) => (Date.parse(b.createdAt) - Date.parse(a.createdAt)) * (createdSort === "desc" ? 1 : -1))
+  }, [items, copies, systemTasks, leads, archivedKeys, titleOverrides, statusOverrides, createdSort])
 
   const visible = useMemo(() => filterTasks(rows, filters), [rows, filters])
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(emptyTaskFilters)
@@ -247,7 +248,17 @@ export function TasksPage({
           <table className="tasks-table">
             <thead>
               <tr>
-                <th scope="col" className="col-title">Название</th>
+                <th scope="col" className="col-title" aria-sort={createdSort === "desc" ? "descending" : "ascending"}>
+                  <button
+                    type="button"
+                    className="tasks-sort"
+                    onClick={() => setCreatedSort((current) => (current === "desc" ? "asc" : "desc"))}
+                    title={createdSort === "desc" ? "Сначала новые. Нажмите, чтобы показать сначала старые" : "Сначала старые. Нажмите, чтобы показать сначала новые"}
+                  >
+                    Название и дата постановки
+                    {createdSort === "desc" ? <ArrowDown aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
+                  </button>
+                </th>
                 <th scope="col" className="col-status">Статус</th>
                 <th scope="col" className="col-deadline">Сроки</th>
                 <th scope="col" className="col-people">Участники</th>
