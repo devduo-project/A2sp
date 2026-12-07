@@ -1,20 +1,25 @@
 "use client"
 
 import { useMemo, useRef, useState, type FormEvent } from "react"
-import { useSWRConfig } from "swr"
-import { CalendarDays, Check, ChevronDown, CircleAlert, Paperclip, Repeat2, Search, UserRound, X } from "lucide-react"
+import useSWR, { useSWRConfig } from "swr"
+import { CalendarDays, Check, ChevronDown, CircleAlert, Link2, Repeat2, Search, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
-import { createLeadTask } from "@/app/actions/lead-records"
+import { createLeadTask, publishLeadTaskDraft, saveLeadTaskDraft } from "@/app/actions/lead-records"
 import { getLeadTasks, updateLeadDetails, type LeadTaskRow } from "@/app/actions/lead-details"
+import { getLeads } from "@/app/actions/leads"
+import { TaskEntitySearch } from "@/components/lead-detail/task-entity-search"
+import { deals } from "@/lib/deals"
 import type { Lead } from "@/components/lead-card"
 import { AttachButton, FileList } from "@/components/lead-detail/file-list"
 import { EmployeePicker, initials } from "@/components/lead-detail/employee-picker"
+import { RelatedTasksDialog } from "@/components/lead-detail/related-tasks-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { formatDateTime, type Communication, type StoredFile, type TaskMeta, type TaskRecurrence, type TaskSource } from "@/lib/lead-details"
+import { Textarea } from "@/components/ui/textarea"
+import { DRAFT_STATUS, formatDateTime, taskContexts, type Communication, type StoredFile, type TaskContext, type TaskMeta, type TaskRecurrence, type TaskSource } from "@/lib/lead-details"
 import { taskPriorities } from "@/lib/task-priorities"
 
 const NO_SOURCE = "none"
@@ -24,6 +29,10 @@ type Frequency = TaskRecurrence["frequency"]
 
 type TaskFormState = {
   title: string
+  description: string
+  context: TaskContext
+  leadId: string
+  dealId: string
   dueDate: string
   priority: string
   executor: string
@@ -41,6 +50,8 @@ export function TaskCreateDialog({
   open,
   onOpenChange,
   initialCommunicationId,
+  initialContext = "lead",
+  draft,
   onCreated,
   onLeadUpdated,
 }: {
@@ -48,51 +59,80 @@ export function TaskCreateDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   initialCommunicationId?: string
-  onCreated: () => void
+  initialContext?: TaskContext
+  draft?: LeadTaskRow
+  onCreated: (id?: number) => void
   onLeadUpdated?: (lead: Lead) => void
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const [overrideLead, setOverrideLead] = useState<Lead | null>(null)
+  const activeLead = overrideLead ?? lead
+  const draftMeta = draft ? activeLead.details?.taskMeta?.[String(draft.id)] : undefined
   const [form, setForm] = useState<TaskFormState>(() => ({
-    title: "",
-    dueDate: "",
-    priority: "Средний",
-    executor: lead.owner || "",
-    coExecutors: [],
-    observers: [],
-    sourceType: "",
-    sourceId: NO_SOURCE,
+    title: draft?.title ?? "",
+    description: draft?.description ?? "",
+    context: draftMeta?.context ?? initialContext,
+    leadId: draft ? draftMeta?.leadId ?? "" : lead.id.startsWith("INT-") ? "" : lead.id,
+    dealId: draftMeta?.dealId ?? "",
+    dueDate: draft?.dueDate ?? "",
+    priority: draft?.priority ?? "Средний",
+    executor: draft ? draft.owner : lead.owner || "",
+    coExecutors: draftMeta?.coExecutors ?? [],
+    observers: draftMeta?.observers ?? [],
+    sourceType: draftMeta?.source?.type ?? "",
+    sourceId: draftMeta?.source?.id ?? NO_SOURCE,
   }))
-  const [files, setFiles] = useState<StoredFile[]>([])
+  const [files, setFiles] = useState<StoredFile[]>(() => draftMeta?.attachments ?? [])
+  const [linkedIds, setLinkedIds] = useState<number[]>(() => draftMeta?.linkedTaskIds ?? [])
+  const [relatedOpen, setRelatedOpen] = useState(false)
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
   const [sourceQuery, setSourceQuery] = useState("")
   const [recurrenceOpen, setRecurrenceOpen] = useState(false)
-  const [recurrenceEnabled, setRecurrenceEnabled] = useState(false)
-  const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(null)
+  const [recurrenceEnabled, setRecurrenceEnabled] = useState(() => Boolean(draftMeta?.recurrence))
+  const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(() => draftMeta?.recurrence ?? null)
   const [recurrenceFrequency, setRecurrenceFrequency] = useState<Frequency>("weekly")
   const [recurrenceWeekdays, setRecurrenceWeekdays] = useState<number[]>([1])
   const [recurrenceStart, setRecurrenceStart] = useState(today())
   const [recurrenceEnd, setRecurrenceEnd] = useState("")
-  const [tasks, setTasks] = useState<LeadTaskRow[]>([])
 
   const { mutate: mutateCache } = useSWRConfig()
-  const taskMeta = lead.details?.taskMeta ?? {}
-  const communications = lead.details?.communications ?? []
+  const { data: allTasks = [], isLoading: tasksLoading } = useSWR(
+    activeLead.id.startsWith("INT-") ? null : ["lead-tasks", activeLead.id],
+    ([, leadId]) => getLeadTasks(leadId).catch(() => [] as LeadTaskRow[]),
+  )
+  const { data: allLeads, isLoading: leadsLoading, error: leadsError } = useSWR(form.context === "lead" ? "task-dialog-leads" : null, () => getLeads())
+  const leadOptions = useMemo(
+    () => (allLeads ?? []).map((item) => ({ id: item.id, company: item.company, objectName: item.objectName, service: item.request })),
+    [allLeads],
+  )
+  const dealOptions = useMemo(() => deals.map((item) => ({ id: item.id, company: item.company, objectName: item.objectName, service: item.service })), [])
+  const [entityKind, setEntityKind] = useState<"lead" | "deal">(form.context === "deal" ? "deal" : "lead")
+  const entityOpen = form.context === "lead" || form.context === "deal"
+  const tasks = useMemo(() => allTasks.filter((item) => item.id !== draft?.id), [allTasks, draft?.id])
+  const taskMeta = activeLead.details?.taskMeta ?? {}
+  const communications = activeLead.details?.communications ?? []
   const unavailable = useMemo(() => new Set([form.executor, ...form.coExecutors, ...form.observers].filter(Boolean)), [form.executor, form.coExecutors, form.observers])
   const sourceItems = form.sourceType === "communication"
     ? communications.map((item) => ({ id: item.id, title: item.subject, subtitle: `${item.type} · ${formatDateTime(item.at)}` }))
-    : tasks.map((item) => ({ id: String(item.id), title: item.title, subtitle: `${item.dueDate ? formatDateTime(item.dueDate) : "Без срока"} · ${taskMeta[String(item.id)]?.status ?? "Новая"}` }))
+    : tasks.map((item) => ({ id: String(item.id), title: item.title || "Без названия", subtitle: `${item.dueDate ? formatDateTime(item.dueDate) : "Без срока"} · ${taskMeta[String(item.id)]?.status ?? "Новая"}` }))
     .filter((item) => item.title.toLocaleLowerCase("ru-RU").includes(sourceQuery.trim().toLocaleLowerCase("ru-RU")))
+  const linkedTasks = linkedIds.map((id) => tasks.find((item) => item.id === id) ?? { id, title: `Задача №${id}` })
 
-  const loadTasks = async () => {
-    try {
-      setTasks(await getLeadTasks(lead.id))
-    } catch {
-      setTasks([])
-    }
+  const handleLeadUpdated = (updated: Lead) => {
+    setOverrideLead(updated)
+    onLeadUpdated?.(updated)
   }
 
+  const toggleLinked = (id: number) => setLinkedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+
   const updateForm = (patch: Partial<TaskFormState>) => setForm((current) => ({ ...current, ...patch }))
+
+  const selectContext = (context: TaskContext) => {
+    if (context === form.context) return
+    if (context === "lead" || context === "deal") setEntityKind(context)
+    updateForm({ context, leadId: "", dealId: "" })
+  }
 
   const selectSourceType = (sourceType: Exclude<TaskFormState["sourceType"], "">) => {
     setForm((current) => {
@@ -100,7 +140,6 @@ export function TaskCreateDialog({
       return { ...current, sourceType: nextType, sourceId: nextType === "communication" && initialCommunicationId ? initialCommunicationId : NO_SOURCE }
     })
     setSourceQuery("")
-    if (sourceType === "task" && tasks.length === 0) void loadTasks()
   }
 
   const toggleEmployee = (role: "coExecutors" | "observers", name: string) => {
@@ -147,51 +186,64 @@ export function TaskCreateDialog({
     openRecurrence(newRecurrence())
   }
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const persist = async (asDraft: boolean) => {
     if (recurrenceOpen) return setError("Сохраните или отмените настройки повторения")
-    if (!form.title.trim()) return setError("Укажите название задачи")
-    if (!form.executor) return setError("Выберите исполнителя")
+    if (!asDraft) {
+      if (!form.title.trim()) return setError("Укажите название задачи")
+      if (!form.executor) return setError("Выберите исполнителя")
+    }
     setError("")
     setPending(true)
     try {
-      const { id } = await createLeadTask({ leadId: lead.id, title: form.title, description: "", dueDate: form.dueDate, owner: form.executor, priority: form.priority })
+      const values = { leadId: activeLead.id, title: form.title, description: form.description, dueDate: form.dueDate, owner: form.executor, priority: form.priority }
+      const { id } = asDraft
+        ? await saveLeadTaskDraft({ ...values, id: draft?.id })
+        : draft ? await publishLeadTaskDraft(draft.id, values) : await createLeadTask(values)
       const source: TaskSource | undefined = form.sourceType && form.sourceId !== NO_SOURCE
         ? { type: form.sourceType, id: form.sourceId }
         : undefined
       const nextMeta: TaskMeta = {
-        status: "Новая",
+        status: asDraft ? DRAFT_STATUS : "Новая",
         creatorId: PROTOTYPE_CREATOR_ID,
         executorId: form.executor,
         coExecutors: form.coExecutors,
         observers: form.observers,
         attachments: files,
+        context: form.context,
+        ...(form.context === "lead" && form.leadId ? { leadId: form.leadId } : {}),
+        ...(form.context === "deal" && form.dealId ? { dealId: form.dealId } : {}),
+        linkedTaskIds: linkedIds,
         ...(source?.type === "communication" ? { communicationId: source.id } : {}),
         ...(source ? { source } : {}),
         ...(recurrence ? { recurrence } : {}),
       }
-      const nextCommunications = source?.type === "communication"
+      const nextCommunications = !asDraft && source?.type === "communication"
         ? [{ id: source.id, taskIds: [id] } as Communication]
         : undefined
-      const updated = await updateLeadDetails(lead.id, {
-        notes: [`Создана задача: ${form.title.trim()}`],
+      const updated = await updateLeadDetails(activeLead.id, {
+        notes: [asDraft ? `Сохранён черновик задачи: ${form.title.trim() || "без названия"}` : `Создана задача: ${form.title.trim()}`],
         details: {
           taskMeta: { ...taskMeta, [id]: nextMeta },
           ...(nextCommunications ? { communications: nextCommunications } : {}),
         },
       })
-      onLeadUpdated?.(updated)
-      await mutateCache(["lead-tasks", lead.id])
-      toast.success("Задача создана")
-      onCreated()
+      handleLeadUpdated(updated)
+      await mutateCache(["lead-tasks", activeLead.id])
+      toast.success(asDraft ? "Черновик сохранён" : "Задача создана")
+      onCreated(id)
       onOpenChange(false)
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : ""
       const masked = !message || message.startsWith("An error occurred in the Server Components render")
-      setError(masked ? "Не удалось создать задачу. Попробуйте ещё раз." : message)
+      setError(masked ? (asDraft ? "Не удалось сохранить черновик. Попробуйте ещё раз." : "Не удалось создать задачу. Попробуйте ещё раз.") : message)
     } finally {
       setPending(false)
     }
+  }
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void persist(false)
   }
 
   const selectedSource = sourceItems.find((item) => item.id === form.sourceId)
@@ -223,7 +275,45 @@ export function TaskCreateDialog({
       <DialogContent className="task-create-dialog" showCloseButton={false} onOpenAutoFocus={(event) => { event.preventDefault(); titleRef.current?.focus() }}>
         <DialogClose asChild><Button type="button" variant="ghost" size="icon" className="absolute top-4 right-4" aria-label="Закрыть"><X aria-hidden="true" /></Button></DialogClose>
         <DialogHeader className="task-create-header">
-          <DialogTitle ref={titleRef} tabIndex={-1}>Создать задачу</DialogTitle>
+          <DialogTitle ref={titleRef} tabIndex={-1}>{draft ? "Черновик задачи" : "Создать задачу"}</DialogTitle>
+          <fieldset className="task-create-context">
+            <legend>Контекст:</legend>
+            {taskContexts.map((item) => (
+              <label key={item.id}>
+                <input type="checkbox" checked={form.context === item.id} onChange={() => selectContext(item.id)} />
+                {item.label}
+              </label>
+            ))}
+          </fieldset>
+          <div className="task-create-entity" data-open={entityOpen} inert={!entityOpen}>
+            <div className="task-create-entity-inner">
+              {entityKind === "lead" ? (
+                <TaskEntitySearch
+                  key="lead"
+                  label="Выбрать лид"
+                  placeholder="Выбрать лид"
+                  emptyText="Лиды не найдены"
+                  options={leadOptions}
+                  value={form.leadId}
+                  loading={leadsLoading}
+                  failed={Boolean(leadsError)}
+                  fallbackLabel={(id) => `Лид ${id}`}
+                  onChange={(leadId) => updateForm({ leadId })}
+                />
+              ) : (
+                <TaskEntitySearch
+                  key="deal"
+                  label="Выбрать сделку"
+                  placeholder="Выбрать сделку"
+                  emptyText="Сделки не найдены"
+                  options={dealOptions}
+                  value={form.dealId}
+                  fallbackLabel={(id) => `Сделка ${id}`}
+                  onChange={(dealId) => updateForm({ dealId })}
+                />
+              )}
+            </div>
+          </div>
         </DialogHeader>
         <form onSubmit={submit} className="task-create-form">
           <div className="task-create-grid task-create-three-col">
@@ -264,9 +354,30 @@ export function TaskCreateDialog({
             <Input value={form.title} maxLength={200} onChange={(event) => updateForm({ title: event.target.value })} aria-invalid={Boolean(error && !form.title.trim())} />
           </label>
 
-          <section className="task-create-attachments" aria-label="Вложения">
-            <div className="task-create-attachment-heading"><Paperclip aria-hidden="true" /><AttachButton onFiles={(selected) => setFiles((current) => [...current, ...selected])}>Прикрепить файлы</AttachButton></div>
+          <label className="task-create-field">
+            <span className="task-create-label">Описание</span>
+            <Textarea className="task-create-description" value={form.description} maxLength={2000} rows={4} placeholder="Опишите задачу подробнее" onChange={(event) => updateForm({ description: event.target.value })} />
+          </label>
+
+          <section className="task-create-attachments" aria-label="Вложения и связи">
+            <div className="task-create-attachment-heading">
+              <span className="task-create-attachment-action"><AttachButton onFiles={(selected) => setFiles((current) => [...current, ...selected])}>Прикрепить файлы</AttachButton></span>
+              <button type="button" className="task-create-link-action" onClick={() => setRelatedOpen(true)}><Link2 aria-hidden="true" />Связать с другой задачей</button>
+            </div>
             {files.length > 0 && <FileList files={files} empty="" onRemove={(file) => setFiles((current) => current.filter((item) => item.id !== file.id))} />}
+            {linkedTasks.length > 0 && (
+              <ul className="task-create-linked" aria-label="Связанные задачи">
+                {linkedTasks.map((item) => (
+                  <li key={item.id}>
+                    <Badge variant="secondary" className="task-create-person-chip">
+                      <Link2 aria-hidden="true" />
+                      {item.title || "Без названия"}
+                      <button type="button" aria-label={`Убрать связь с задачей «${item.title || "Без названия"}»`} onClick={() => toggleLinked(item.id)}><X /></button>
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="task-create-recurrence" aria-label="Повторение задачи">
@@ -315,11 +426,30 @@ export function TaskCreateDialog({
 
           {error && <p role="alert" className="task-create-error">{error}</p>}
           <DialogFooter className="task-create-footer">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Отмена</Button>
-            <Button type="submit" disabled={pending}>{pending ? "Создание…" : "Создать задачу"}</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Отмена</Button>
+            <Button type="button" variant="secondary" onClick={() => void persist(true)} disabled={pending}>Сохранить черновик</Button>
+            <Button type="submit" disabled={pending}>{pending ? "Сохранение…" : "Создать задачу"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
+      <RelatedTasksDialog
+        open={relatedOpen}
+        onOpenChange={setRelatedOpen}
+        tasks={tasks}
+        taskMeta={taskMeta}
+        loading={tasksLoading}
+        selectedIds={linkedIds}
+        onToggle={toggleLinked}
+        renderCreateDialog={({ onClose, onCreated: onNestedCreated }) => (
+          <TaskCreateDialog
+            lead={activeLead}
+            open
+            onOpenChange={(next) => !next && onClose()}
+            onLeadUpdated={handleLeadUpdated}
+            onCreated={onNestedCreated}
+          />
+        )}
+      />
     </Dialog>
   )
 }

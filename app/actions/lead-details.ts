@@ -4,13 +4,16 @@ import { asc, eq, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { leadTasks, leads, type LeadData } from "@/lib/db/schema"
 import { employees } from "@/lib/employees"
+import { deals } from "@/lib/deals"
 import type { Lead } from "@/components/lead-card"
 import {
   ACTOR,
   appendHistory,
   communicationTypes,
+  DRAFT_STATUS,
   formatAddress,
   historyEntry,
+  taskContexts,
   taskStatuses,
   type Communication,
   type HistoryEntry,
@@ -133,7 +136,19 @@ function mergeTaskMeta(stored: Record<string, TaskMeta> | undefined, input: unkn
   const result: Record<string, TaskMeta> = {}
   for (const [key, raw] of Object.entries(input as Record<string, Partial<TaskMeta>>).slice(0, 1000)) {
     if (!/^\d{1,10}$/.test(key)) continue
-    const status = (taskStatuses as readonly string[]).includes(raw?.status as string) ? (raw.status as TaskMeta["status"]) : "Новая"
+    const status = ([...taskStatuses, DRAFT_STATUS] as readonly string[]).includes(raw?.status as string) ? (raw.status as TaskMeta["status"]) : "Новая"
+    const contextProvided = taskContexts.some((item) => item.id === raw?.context)
+    const context = contextProvided ? raw.context : stored?.[key]?.context
+    const storedLeadId = stored?.[key]?.leadId
+    const storedDealId = stored?.[key]?.dealId
+    const rawLeadId = contextProvided ? clip(raw?.leadId, 64) : storedLeadId
+    const rawDealId = contextProvided ? clip(raw?.dealId, 64) : storedDealId
+    const leadId = context === "lead" && rawLeadId ? rawLeadId : undefined
+    const dealId = context === "deal" && rawDealId && deals.some((deal) => deal.id === rawDealId) ? rawDealId : undefined
+    if (raw?.linkedTaskIds !== undefined && !Array.isArray(raw.linkedTaskIds)) throw new Error("Некорректный список связанных задач")
+    const linkedTaskIds = raw?.linkedTaskIds === undefined
+      ? stored?.[key]?.linkedTaskIds
+      : [...new Set(raw.linkedTaskIds.filter((value): value is number => Number.isSafeInteger(value) && value > 0 && String(value) !== key))].slice(0, 50)
     const communicationId = clip(raw?.communicationId, 64)
     const creatorId = raw?.creatorId === "crm-prototype-user" ? "crm-prototype-user" : stored?.[key]?.creatorId
     const executorId = clip(raw?.executorId, 120) || stored?.[key]?.executorId
@@ -171,6 +186,10 @@ function mergeTaskMeta(stored: Record<string, TaskMeta> | undefined, input: unkn
       ...(attachments ? { attachments } : {}),
       ...(source ? { source } : {}),
       ...(recurrence ? { recurrence } : {}),
+      ...(context ? { context } : {}),
+      ...(leadId ? { leadId } : {}),
+      ...(dealId ? { dealId } : {}),
+      ...(linkedTaskIds ? { linkedTaskIds } : {}),
     }
     const before = stored?.[key]?.status
     if (before && before !== status) entries.push(historyEntry(`Изменён статус задачи №${key}`, before, status))
@@ -285,6 +304,7 @@ export async function updateLeadDetails(leadId: string, patch: LeadDetailsPatch)
           if (meta.communicationId && !communicationIds.has(meta.communicationId)) throw new Error("Коммуникация не принадлежит этому лиду")
           if (meta.source?.type === "communication" && !communicationIds.has(meta.source.id)) throw new Error("Коммуникация не принадлежит этому лиду")
           if (meta.source?.type === "task" && (meta.source.id === taskId || !ownerById.has(meta.source.id))) throw new Error("Выберите другую задачу этого лида")
+          if (meta.linkedTaskIds?.some((linkedId) => !ownerById.has(String(linkedId)))) throw new Error("Связанная задача не принадлежит этому лиду")
           meta.executorId = executorId
         }
       }

@@ -3,6 +3,7 @@
 import { and, asc, eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { leadContacts, leadTasks, leads, type ContactMethod } from "@/lib/db/schema"
+import { DRAFT_STATUS } from "@/lib/lead-details"
 import { taskPriorities } from "@/lib/task-priorities"
 
 export type SavedContact = {
@@ -79,6 +80,57 @@ export async function createLeadTask(input: TaskInput) {
       priority,
     })
     .returning({ id: leadTasks.id })
+  return { id: task.id }
+}
+
+async function assertDraftTask(leadId: string, id: number) {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Некорректная задача")
+  const [lead] = await db.select({ data: leads.data }).from(leads).where(eq(leads.id, leadId)).limit(1)
+  if (!lead) throw new Error("Лид не найден")
+  if (lead.data.details?.taskMeta?.[String(id)]?.status !== DRAFT_STATUS) throw new Error("Задача не является черновиком")
+}
+
+// Drafts may be incomplete, so the title is optional. An existing draft record is updated in place.
+export async function saveLeadTaskDraft(input: TaskInput & { id?: number }) {
+  const leadId = text(input.leadId, 64)
+  if (!leadId) throw new Error("Некорректный лид")
+  const values = {
+    title: text(input.title, 200),
+    description: text(input.description, 2000),
+    dueDate: text(input.dueDate, 32),
+    owner: text(input.owner, 120),
+    priority: (taskPriorities as readonly string[]).includes(input.priority) ? input.priority : "Средний",
+  }
+  await assertLeadExists(leadId)
+  if (input.id !== undefined) {
+    await assertDraftTask(leadId, input.id)
+    const [task] = await db.update(leadTasks).set(values).where(and(eq(leadTasks.id, input.id), eq(leadTasks.leadId, leadId))).returning({ id: leadTasks.id })
+    if (!task) throw new Error("Черновик не найден")
+    return { id: task.id }
+  }
+  const [task] = await db.insert(leadTasks).values({ leadId, ...values }).returning({ id: leadTasks.id })
+  return { id: task.id }
+}
+
+// Turns an existing draft into a regular task without creating a second record.
+export async function publishLeadTaskDraft(id: number, input: TaskInput) {
+  const leadId = text(input.leadId, 64)
+  const title = text(input.title, 200)
+  if (!leadId) throw new Error("Некорректный лид")
+  if (!title) throw new Error("Укажите название задачи")
+  await assertDraftTask(leadId, id)
+  const [task] = await db
+    .update(leadTasks)
+    .set({
+      title,
+      description: text(input.description, 2000),
+      dueDate: text(input.dueDate, 32),
+      owner: text(input.owner, 120),
+      priority: (taskPriorities as readonly string[]).includes(input.priority) ? input.priority : "Средний",
+    })
+    .where(and(eq(leadTasks.id, id), eq(leadTasks.leadId, leadId)))
+    .returning({ id: leadTasks.id })
+  if (!task) throw new Error("Черновик не найден")
   return { id: task.id }
 }
 
