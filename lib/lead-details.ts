@@ -2,9 +2,16 @@ export const ACTOR = "Пользователь CRM"
 export const OTHER_REQUEST = "Другой запрос"
 export const HISTORY_LIMIT = 500
 
-export const taskStatuses = ["Новая", "В работе", "Выполнена"] as const
+export const CURRENT_EMPLOYEE = "Муслим Саидгариев"
+
+export const taskStatuses = ["Новая", "В работе", "Ждёт проверки", "Отложена", "Выполнена"] as const
 export const DRAFT_STATUS = "Черновик" as const
 export type TaskStatus = (typeof taskStatuses)[number] | typeof DRAFT_STATUS
+export const COMPLETED_STATUS = "Выполнена" as const
+
+// Stored status values stay unchanged; these are the labels the user sees.
+const taskStatusLabels: Record<string, string> = { "Новая": "Открыта", "В работе": "Выполняется", "Выполнена": "Завершена" }
+export const taskStatusLabel = (status: string | undefined) => taskStatusLabels[status ?? "Новая"] ?? status ?? "Открыта"
 
 export const taskContexts = [
   { id: "lead", label: "Лиды" },

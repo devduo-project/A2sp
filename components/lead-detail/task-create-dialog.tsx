@@ -19,7 +19,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { DRAFT_STATUS, formatDateTime, taskContexts, type Communication, type StoredFile, type TaskContext, type TaskMeta, type TaskRecurrence, type TaskSource } from "@/lib/lead-details"
+import { CURRENT_EMPLOYEE, DRAFT_STATUS, formatDateTime, taskContexts, type Communication, type StoredFile, type TaskContext, type TaskMeta, type TaskRecurrence, type TaskSource } from "@/lib/lead-details"
 import { taskPriorities } from "@/lib/task-priorities"
 
 const NO_SOURCE = "none"
@@ -82,6 +82,7 @@ export function TaskCreateDialog({
   initialCommunicationId,
   initialContext = "lead",
   draft,
+  standalone = false,
   onCreated,
   onLeadUpdated,
 }: {
@@ -91,22 +92,24 @@ export function TaskCreateDialog({
   initialCommunicationId?: string
   initialContext?: TaskContext
   draft?: LeadTaskRow
+  // Opened from the «Задачи» section: `lead` is only a fallback storage lead, and the task is stored on the lead picked in the form.
+  standalone?: boolean
   onCreated: (id?: number) => void
   onLeadUpdated?: (lead: Lead) => void
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [overrideLead, setOverrideLead] = useState<Lead | null>(null)
-  const activeLead = overrideLead ?? lead
-  const draftMeta = draft ? activeLead.details?.taskMeta?.[String(draft.id)] : undefined
+  const baseLead = overrideLead ?? lead
+  const draftMeta = draft ? baseLead.details?.taskMeta?.[String(draft.id)] : undefined
   const [form, setForm] = useState<TaskFormState>(() => ({
     title: draft?.title ?? "",
     description: draft?.description ?? "",
     context: draftMeta?.context ?? initialContext,
-    leadId: draft ? draftMeta?.leadId ?? "" : lead.id.startsWith("INT-") ? "" : lead.id,
+    leadId: standalone ? "" : draft ? draftMeta?.leadId ?? "" : lead.id.startsWith("INT-") ? "" : lead.id,
     dealId: draftMeta?.dealId ?? "",
     dueDate: draft?.dueDate ?? "",
     priority: draft?.priority ?? "Средний",
-    executor: draft ? draft.owner : lead.owner || "",
+    executor: draft ? draft.owner : standalone ? CURRENT_EMPLOYEE : lead.owner || "",
     coExecutors: draftMeta?.coExecutors ?? [],
     observers: draftMeta?.observers ?? [],
     sourceType: draftMeta?.source?.type ?? "",
@@ -127,11 +130,13 @@ export function TaskCreateDialog({
   const [recurrenceEnd, setRecurrenceEnd] = useState("")
 
   const { mutate: mutateCache } = useSWRConfig()
+  const { data: allLeads, isLoading: leadsLoading, error: leadsError } = useSWR(form.context === "lead" ? "task-dialog-leads" : null, () => getLeads())
+  const selectedHost = standalone && form.context === "lead" && form.leadId ? allLeads?.find((item) => item.id === form.leadId) : undefined
+  const activeLead = overrideLead ?? selectedHost ?? lead
   const { data: allTasks = [], isLoading: tasksLoading } = useSWR(
     activeLead.id.startsWith("INT-") ? null : ["lead-tasks", activeLead.id],
     ([, leadId]) => getLeadTasks(leadId).catch(() => [] as LeadTaskRow[]),
   )
-  const { data: allLeads, isLoading: leadsLoading, error: leadsError } = useSWR(form.context === "lead" ? "task-dialog-leads" : null, () => getLeads())
   const leadOptions = useMemo(
     () => (allLeads ?? []).map((item) => ({ id: item.id, company: item.company, objectName: item.objectName, service: item.request })),
     [allLeads],
@@ -162,6 +167,14 @@ export function TaskCreateDialog({
     if (context === form.context) return
     if (context === "lead" || context === "deal") setEntityKind(context)
     updateForm({ context, leadId: "", dealId: "" })
+    if (standalone) resetHostLinks()
+  }
+
+  // The storage lead changed, so the communication, base task and related tasks of the previous one no longer apply.
+  const resetHostLinks = () => {
+    setForm((current) => ({ ...current, sourceType: "", sourceId: NO_SOURCE }))
+    setLinkedIds([])
+    setSourceQuery("")
   }
 
   const selectSourceType = (sourceType: Exclude<TaskFormState["sourceType"], "">) => {
@@ -370,7 +383,7 @@ export function TaskCreateDialog({
                   loading={leadsLoading}
                   failed={Boolean(leadsError)}
                   fallbackLabel={(id) => `Лид ${id}`}
-                  onChange={(leadId) => updateForm({ leadId })}
+                  onChange={(leadId) => { updateForm({ leadId }); if (standalone) resetHostLinks() }}
                 />
               ) : (
                 <TaskEntitySearch
