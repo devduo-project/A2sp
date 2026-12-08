@@ -1,14 +1,21 @@
 "use client"
 
 import { useState, type DragEvent } from "react"
-import { Check, ChevronDown, Circle, Repeat } from "lucide-react"
+import { Check, ChevronDown, Pause, Play, Repeat, Send, type LucideIcon } from "lucide-react"
 import { TaskActionsMenu, TitleEditor, type TaskRowActions } from "@/components/tasks/task-title-cell"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { taskContexts, taskStatusLabel } from "@/lib/lead-details"
-import { describeRecurrence, formatDay, formatDueTime, isCompleted, isOverdue, type TaskRow } from "@/lib/task-list"
+import { describeRecurrence, formatDay, formatDueTime, isCompleted, isOverdue, nextTaskStatus, type TaskRow } from "@/lib/task-list"
 import { subtaskProgress, type Subtask } from "@/lib/task-subtasks"
 import { cn } from "@/lib/utils"
 
 export const boardStatuses = ["Новая", "В работе", "Ждёт проверки", "Выполнена", "Отложена"] as const
+
+const statusActions: Record<string, { label: string; Icon: LucideIcon }> = {
+  "Новая": { label: "Взять в работу", Icon: Play },
+  "В работе": { label: "Отправить на проверку", Icon: Send },
+  "Ждёт проверки": { label: "Отметить выполненной", Icon: Check },
+}
 
 const contextLabel = (context: string) => taskContexts.find((item) => item.id === context)?.label ?? "Лиды"
 
@@ -28,6 +35,7 @@ type BoardHandlers = {
   onCancelEdit: () => void
   onToggleSubtask: (key: string, subtaskId: string) => void
   onOpenEntity: (row: TaskRow) => void
+  onAdvance: (row: TaskRow) => void
   onDragStart: (key: string) => void
   onDragEnd: () => void
 }
@@ -114,7 +122,41 @@ function SubtaskSection({ taskKey, subtasks, onToggle }: { taskKey: string; subt
   )
 }
 
-function BoardCard({ row, handlers, dragging }: { row: TaskRow; handlers: BoardHandlers; dragging: boolean }) {
+function StatusAction({ row, title, onAdvance }: { row: TaskRow; title: string; onAdvance: (row: TaskRow) => void }) {
+  const action = statusActions[row.status]
+  if (!action || !nextTaskStatus(row.status)) {
+    const completed = isCompleted(row.status)
+    const Icon = completed ? Check : Pause
+    return (
+      <span
+        className={cn("board-check is-static", completed && "is-checked")}
+        role="img"
+        aria-label={completed ? "Задача завершена" : "Задача отложена"}
+      >
+        <Icon aria-hidden="true" />
+      </span>
+    )
+  }
+  const { label, Icon } = action
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          className="board-check"
+          data-step={row.status}
+          aria-label={`${label}: ${title}`}
+          onClick={() => onAdvance(row)}
+        >
+          <Icon aria-hidden="true" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={6} className="board-tooltip">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function BoardCard({ row, handlers, dragging, arriving }: { row: TaskRow; handlers: BoardHandlers; dragging: boolean; arriving: boolean }) {
   const { actions, editingKey } = handlers
   const editing = editingKey === row.key
   const done = isCompleted(row.status)
@@ -123,7 +165,7 @@ function BoardCard({ row, handlers, dragging }: { row: TaskRow; handlers: BoardH
 
   return (
     <article
-      className={cn("board-card", done && "is-done", dragging && "is-dragging")}
+      className={cn("board-card", done && "is-done", dragging && "is-dragging", arriving && "is-arriving")}
       data-status={row.status}
       draggable={!editing}
       onDragStart={(event: DragEvent) => {
@@ -138,15 +180,7 @@ function BoardCard({ row, handlers, dragging }: { row: TaskRow; handlers: BoardH
       }}
     >
       <div className="board-card-head">
-        <button
-          type="button"
-          className={cn("board-check", done && "is-checked")}
-          aria-label={done ? `Вернуть в работу: ${title}` : `Отметить выполненной: ${title}`}
-          aria-pressed={done}
-          onClick={() => (done ? actions.onSetStatus?.(row, "Новая") : actions.onComplete(row))}
-        >
-          {done ? <Check aria-hidden="true" /> : <Circle aria-hidden="true" />}
-        </button>
+        <StatusAction row={row} title={title} onAdvance={handlers.onAdvance} />
         <div className="board-card-title">
           {editing ? (
             <TitleEditor initial={row.title} onSave={(value) => handlers.onSaveTitle(row, value)} onCancel={handlers.onCancelEdit} />
@@ -182,12 +216,24 @@ export function TasksBoard({
   rows,
   onMove,
   ...handlers
-}: Omit<BoardHandlers, "onDragStart" | "onDragEnd"> & {
+}: Omit<BoardHandlers, "onDragStart" | "onDragEnd" | "onAdvance"> & {
   rows: TaskRow[]
   onMove: (row: TaskRow, status: string) => void
 }) {
   const [draggingKey, setDraggingKey] = useState<string | null>(null)
   const [overStatus, setOverStatus] = useState<string | null>(null)
+  const [arrivingKey, setArrivingKey] = useState<string | null>(null)
+
+  const moveTo = (row: TaskRow, status: string) => {
+    onMove(row, status)
+    setArrivingKey(row.key)
+    window.setTimeout(() => setArrivingKey((current) => (current === row.key ? null : current)), 700)
+  }
+
+  const advance = (row: TaskRow) => {
+    const next = nextTaskStatus(row.status)
+    if (next) moveTo(row, next)
+  }
 
   const resetDrag = () => {
     setDraggingKey(null)
@@ -217,7 +263,7 @@ export function TasksBoard({
               event.preventDefault()
               const moved = rows.find((row) => row.key === draggingKey)
               resetDrag()
-              if (moved && moved.status !== status) onMove(moved, status)
+              if (moved && moved.status !== status) moveTo(moved, status)
             }}
           >
             <header className="board-column-head">
@@ -230,7 +276,8 @@ export function TasksBoard({
                   key={row.key}
                   row={row}
                   dragging={draggingKey === row.key}
-                  handlers={{ ...handlers, onDragStart: setDraggingKey, onDragEnd: resetDrag }}
+                  arriving={arrivingKey === row.key}
+                  handlers={{ ...handlers, onAdvance: advance, onDragStart: setDraggingKey, onDragEnd: resetDrag }}
                 />
               ))}
               {column.length === 0 && <p className="board-empty">Нет задач</p>}
