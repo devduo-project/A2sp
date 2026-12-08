@@ -148,3 +148,82 @@
   width: 14px;
   height: 14px;
 }
+
+/* View switcher */
+.tasks-view-switch { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: oklch(1 0 0 / .6); }
+.tasks-view-switch button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted-foreground); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.tasks-view-switch button svg { width: 16px; height: 16px; }
+.tasks-view-switch button:hover { color: var(--primary); background: color-mix(in oklab, var(--ring) 8%, transparent); }
+.tasks-view-switch button[aria-pressed="true"] { background: var(--ring); color: white; box-shadow: 0 2px 8px color-mix(in oklab, var(--ring) 35%, transparent); }
+.tasks-view-switch button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.tasks-subtask-count { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tasks-subtask-count svg { width: 13px; height: 13px; }
+.tasks-menu-spacer { display: inline-block; width: 16px; height: 16px; flex: none; }
+
+/* Kanban board */
+.tasks-board { display: flex; align-items: flex-start; gap: 12px; padding: 2px 2px 12px; overflow-x: auto; animation: board-in .25s ease; }
+@keyframes board-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tasks-board { animation: none; } }
+
+.board-column { --col: var(--ring); display: flex; flex-direction: column; flex: 1 0 280px; min-width: 280px; max-width: 360px; border: 1px solid oklch(1 0 0 / .72); border-top: 3px solid var(--col); border-radius: 14px; background: linear-gradient(160deg, oklch(1 0 0 / .78), oklch(.96 .025 250 / .5)); box-shadow: 0 6px 22px oklch(.3 .08 255 / .07); backdrop-filter: blur(10px); transition: box-shadow .15s ease, background-color .15s ease, border-color .15s ease; }
+.board-column[data-status="Новая"] { --col: var(--ring); }
+.board-column[data-status="В работе"] { --col: var(--accent); }
+.board-column[data-status="Ждёт проверки"] { --col: oklch(.75 .14 80); }
+.board-column[data-status="Выполнена"] { --col: oklch(.62 .14 155); }
+.board-column[data-status="Отложена"] { --col: oklch(.62 .02 255); }
+.board-column.is-over { border-color: var(--col); border-top-color: var(--col); box-shadow: 0 0 0 3px color-mix(in oklab, var(--col) 28%, transparent), 0 6px 22px oklch(.3 .08 255 / .1); background: linear-gradient(160deg, color-mix(in oklab, var(--col) 10%, white), oklch(1 0 0 / .7)); }
+.board-column-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px 8px; }
+.board-column-head h2 { margin: 0; color: var(--primary); font-size: 14px; font-weight: 700; }
+.board-column-count { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: color-mix(in oklab, var(--col) 16%, white); color: var(--primary); font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.board-column-body { display: flex; flex-direction: column; gap: 8px; max-height: min(66vh, 720px); min-height: 96px; padding: 4px 10px 12px; overflow-y: auto; }
+.board-empty { margin: 0; padding: 22px 8px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted-foreground); font-size: 13px; text-align: center; }
+
+.board-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 10px 8px; border: 1px solid oklch(1 0 0 / .85); border-radius: 12px; background: oklch(1 0 0 / .82); box-shadow: 0 2px 8px oklch(.3 .08 255 / .08); color: var(--primary); cursor: pointer; transition: box-shadow .15s ease, transform .15s ease, opacity .15s ease; }
+.board-card:hover { box-shadow: 0 6px 16px oklch(.3 .08 255 / .14); transform: translateY(-1px); }
+.board-card.is-dragging { opacity: .45; }
+.board-card-head { display: flex; align-items: flex-start; gap: 6px; }
+.board-card-title { flex: 1; min-width: 0; }
+.board-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.35; text-align: left; overflow: hidden; overflow-wrap: anywhere; cursor: pointer; }
+.board-title:hover { color: var(--ring); text-decoration: underline; text-underline-offset: 3px; }
+.board-title:focus-visible, .board-check:focus-visible, .board-sub-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+.board-card.is-done .board-title { color: var(--muted-foreground); }
+.board-check { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; transition: color .15s ease, background-color .15s ease; }
+.board-check svg { width: 18px; height: 18px; }
+.board-check:hover { color: oklch(.5 .13 155); background: color-mix(in oklab, oklch(.62 .14 155) 14%, transparent); }
+.board-check.is-checked { background: oklch(.62 .14 155); color: white; }
+.board-check.is-checked svg { width: 14px; height: 14px; }
+.board-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 30px; }
+.board-deadline { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--primary); font-size: 12px; font-weight: 600; }
+.board-deadline svg { width: 13px; height: 13px; flex: none; color: var(--ring); }
+.board-deadline.is-muted { color: var(--muted-foreground); font-weight: 400; }
+.board-deadline.is-overdue { color: var(--destructive); }
+.board-people { display: inline-flex; flex: none; align-items: center; }
+.board-avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: -6px; border: 2px solid white; border-radius: 999px; background: color-mix(in oklab, var(--ring) 16%, white); color: var(--ring); font-size: 10px; font-weight: 700; }
+.board-avatar:first-child { margin-left: 0; }
+.board-avatar.is-more { background: var(--muted); color: var(--muted-foreground); }
+.board-context { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-left: 30px; color: var(--muted-foreground); font-size: 12px; }
+.board-context > span { font-weight: 600; }
+.board-context .tasks-row-entity { margin-top: 0; font-size: 12px; }
+
+.board-sub { display: flex; flex-direction: column; padding-top: 8px; margin-left: 30px; border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent); }
+.board-sub-bar { display: flex; align-items: center; gap: 8px; }
+.board-progress { flex: 1; height: 6px; border-radius: 999px; background: color-mix(in oklab, var(--primary) 10%, white); overflow: hidden; }
+.board-progress span { display: block; height: 100%; border-radius: inherit; background: var(--ring); transition: width .25s ease, background-color .25s ease; }
+.board-progress span[data-complete="true"] { background: oklch(.62 .14 155); }
+.board-sub-count { color: var(--muted-foreground); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.board-sub-toggle { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.board-sub-toggle:hover { background: color-mix(in oklab, var(--ring) 12%, transparent); color: var(--primary); }
+.board-sub-toggle svg { width: 16px; height: 16px; transition: transform .2s ease; }
+.board-sub-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.board-sub-list { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
+.board-sub-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 2px; border-radius: 6px; color: var(--primary); font-size: 13px; line-height: 1.35; cursor: pointer; }
+.board-sub-item:hover { background: color-mix(in oklab, var(--ring) 6%, transparent); }
+.board-sub-item input { flex: none; width: 15px; height: 15px; margin-top: 2px; accent-color: oklch(.62 .14 155); cursor: pointer; }
+.board-sub-item.is-done span { color: var(--muted-foreground); text-decoration: line-through; }
+
+@media (max-width: 720px) {
+  .board-column { flex-basis: 260px; min-width: 260px; }
+  .tasks-view-switch { align-self: stretch; }
+  .tasks-view-switch button { flex: 1; justify-content: center; }
+}

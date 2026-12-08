@@ -1,15 +1,25 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Archive, Check, CheckCircle2, Copy, Link2, MoreVertical, Pencil, X } from "lucide-react"
+import { Archive, Check, CheckCircle2, Copy, Link2, ListChecks, MoreVertical, Pencil, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { taskStatuses, taskStatusLabel } from "@/lib/lead-details"
 import { isCompleted, type TaskRow } from "@/lib/task-list"
 
 export type TaskRowActions = {
   onOpen: (row: TaskRow) => void
   onComplete: (row: TaskRow) => void
+  onSetStatus?: (row: TaskRow, status: string) => void
   onRename: (row: TaskRow) => void
   onArchive: (row: TaskRow) => void
   onDuplicate: (row: TaskRow) => void
@@ -23,7 +33,7 @@ function formatCreatedAt(value: string) {
   return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskRowActions }) {
+export function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskRowActions }) {
   const renaming = useRef(false)
   return (
     <DropdownMenu>
@@ -44,6 +54,19 @@ function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskRowActio
         <DropdownMenuItem disabled={isCompleted(row.status)} onSelect={() => actions.onComplete(row)}>
           <CheckCircle2 aria-hidden="true" />Отметить выполненной
         </DropdownMenuItem>
+        {actions.onSetStatus && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="tasks-menu-sub"><ListChecks aria-hidden="true" />Изменить статус</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="tasks-menu">
+              {taskStatuses.map((status) => (
+                <DropdownMenuItem key={status} disabled={row.status === status} onSelect={() => actions.onSetStatus?.(row, status)}>
+                  {row.status === status ? <Check aria-hidden="true" /> : <span className="tasks-menu-spacer" aria-hidden="true" />}
+                  {taskStatusLabel(status)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
         <DropdownMenuItem onSelect={() => { renaming.current = true; actions.onRename(row) }}>
           <Pencil aria-hidden="true" />Переименовать
         </DropdownMenuItem>
@@ -61,7 +84,7 @@ function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskRowActio
   )
 }
 
-function TitleEditor({ initial, onSave, onCancel }: { initial: string; onSave: (title: string) => void; onCancel: () => void }) {
+export function TitleEditor({ initial, onSave, onCancel }: { initial: string; onSave: (title: string) => void; onCancel: () => void }) {
   const [draft, setDraft] = useState(initial)
   const inputRef = useRef<HTMLInputElement>(null)
   const trimmed = draft.trim()
@@ -101,12 +124,14 @@ function TitleEditor({ initial, onSave, onCancel }: { initial: string; onSave: (
 export function TaskTitleCell({
   row,
   editing,
+  subtasks,
   actions,
   onSaveTitle,
   onCancelEdit,
 }: {
   row: TaskRow
   editing: boolean
+  subtasks: { done: number; total: number }
   actions: TaskRowActions
   onSaveTitle: (row: TaskRow, title: string) => void
   onCancelEdit: () => void
@@ -144,6 +169,11 @@ export function TaskTitleCell({
           <time className="tasks-created-at" dateTime={row.createdAt} title="Дата постановки задачи" suppressHydrationWarning>
             {createdLabel}
           </time>
+        )}
+        {subtasks.total > 0 && (
+          <span className="tasks-subtask-count" title="Выполнено подзадач">
+            <ListChecks aria-hidden="true" />Подзадачи {subtasks.done}/{subtasks.total}
+          </span>
         )}
         {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
       </div>
