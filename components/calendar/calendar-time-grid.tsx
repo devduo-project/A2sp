@@ -1,0 +1,120 @@
+"use client"
+
+import { useEffect, useRef } from "react"
+import { DAY_START_HOUR, HOUR_HEIGHT, isSameDay, layoutMeetings, meetingsOnDay, minutesOf, PROTOTYPE_TODAY, tasksOnDay, timeOfMinutes, weekdayShortNames, type Meeting } from "@/lib/calendar"
+import type { TaskRow } from "@/lib/task-list"
+import { cn } from "@/lib/utils"
+import { OverflowPopover, TaskChip } from "@/components/calendar/calendar-events"
+
+const MAX_ALL_DAY_TASKS = 3
+const hours = Array.from({ length: 24 }, (_, hour) => hour)
+
+export function CalendarTimeGrid({
+  days,
+  selected,
+  tasks,
+  meetings,
+  showTasks,
+  showMeetings,
+  onSelectDay,
+  onOpenTask,
+  onOpenMeeting,
+  onCreateAt,
+}: {
+  days: Date[]
+  selected: Date
+  tasks: TaskRow[]
+  meetings: Meeting[]
+  showTasks: boolean
+  showMeetings: boolean
+  onSelectDay: (day: Date) => void
+  onOpenTask: (row: TaskRow) => void
+  onOpenMeeting: (meeting: Meeting) => void
+  onCreateAt: (day: Date, time: string) => void
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = DAY_START_HOUR * HOUR_HEIGHT - 8
+  }, [])
+
+  const columns = { gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` }
+  const dayTasks = days.map((day) => (showTasks ? tasksOnDay(tasks, day) : []))
+
+  return (
+    <div className="cal-time-grid">
+      <div className="cal-sticky">
+        <div className="cal-day-heads" style={columns}>
+          <span aria-hidden="true" />
+          {days.map((day) => (
+            <button key={day.toISOString()} type="button" className={cn("cal-day-head", isSameDay(day, selected) && "is-selected", isSameDay(day, PROTOTYPE_TODAY) && "is-today")} onClick={() => onSelectDay(day)}>
+              <span className="cal-day-name">{weekdayShortNames[(day.getDay() + 6) % 7]}</span>
+              <span className="cal-day-number">{day.getDate()}</span>
+            </button>
+          ))}
+        </div>
+        {showTasks && (
+          <div className="cal-all-day" style={columns}>
+            <span className="cal-all-day-label">Задачи</span>
+            {days.map((day, index) => {
+              const list = dayTasks[index]
+              const visible = list.slice(0, list.length > MAX_ALL_DAY_TASKS ? MAX_ALL_DAY_TASKS - 1 : MAX_ALL_DAY_TASKS)
+              const hidden = list.length - visible.length
+              return (
+                <div key={day.toISOString()} className={cn("cal-all-day-cell", isSameDay(day, selected) && "is-selected")}>
+                  {visible.map((row) => <TaskChip key={row.key} row={row} onOpen={onOpenTask} />)}
+                  {hidden > 0 && <OverflowPopover day={day} hidden={hidden} tasks={list} meetings={[]} onOpenTask={onOpenTask} onOpenMeeting={onOpenMeeting} />}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="cal-scroll" ref={scrollRef}>
+      <div className="cal-body" style={columns}>
+        <div className="cal-hours" aria-hidden="true">
+          {hours.map((hour) => <span key={hour} style={{ height: HOUR_HEIGHT }}>{hour === 0 ? "" : `${String(hour).padStart(2, "0")}:00`}</span>)}
+        </div>
+        {days.map((day) => {
+          const positioned = showMeetings ? layoutMeetings(meetingsOnDay(meetings, day)) : []
+          return (
+            <div
+              key={day.toISOString()}
+              className={cn("cal-day-column", isSameDay(day, selected) && "is-selected")}
+              style={{ height: HOUR_HEIGHT * 24 }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Создать встречу: ${day.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect()
+                const minutes = Math.floor((((event.clientY - rect.top) / HOUR_HEIGHT) * 60) / 30) * 30
+                onCreateAt(day, timeOfMinutes(minutes))
+              }}
+              onKeyDown={(event) => { if (event.key === "Enter" && event.target === event.currentTarget) onCreateAt(day, timeOfMinutes(DAY_START_HOUR * 60)) }}
+            >
+              {positioned.map(({ meeting, column, columns: total }) => {
+                const start = minutesOf(meeting.start)
+                const duration = Math.max(minutesOf(meeting.end) - start, 15)
+                const height = (duration / 60) * HOUR_HEIGHT - 2
+                return (
+                  <button
+                    key={meeting.id}
+                    type="button"
+                    className={cn("cal-meeting", height < 36 && "is-compact")}
+                    style={{ top: (start / 60) * HOUR_HEIGHT + 1, height, left: `calc(${(column / total) * 100}% + 2px)`, width: `calc(${100 / total}% - 4px)` }}
+                    onClick={(event) => { event.stopPropagation(); onOpenMeeting(meeting) }}
+                    title={`${meeting.title}, ${meeting.start} – ${meeting.end}`}
+                  >
+                    <span className="cal-meeting-title">{meeting.title}</span>
+                    <span className="cal-meeting-time">{meeting.start} – {meeting.end}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+      </div>
+    </div>
+  )
+}

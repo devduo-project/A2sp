@@ -1,0 +1,250 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import useSWR from "swr"
+import { ListTodo, Users } from "lucide-react"
+import { toast } from "sonner"
+import { getAllTasks } from "@/app/actions/tasks"
+import type { Lead } from "@/components/lead-card"
+import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
+import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
+import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid"
+import { CalendarSidebar } from "@/components/calendar/calendar-sidebar"
+import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid"
+import { CalendarToolbar } from "@/components/calendar/calendar-toolbar"
+import { MeetingDetailsDialog, MeetingFormDialog, type MeetingDraft } from "@/components/calendar/meeting-dialog"
+import {
+  addDays,
+  daysForView,
+  isSameDay,
+  periodTitle,
+  PROTOTYPE_TODAY,
+  seedMeetings,
+  shiftSelected,
+  timeOfMinutes,
+  minutesOf,
+  toIsoDay,
+  type CalendarView,
+  type Meeting,
+} from "@/lib/calendar"
+import { regularRow, parseDay, type TaskRow } from "@/lib/task-list"
+import { seedSubtasks, type Subtask } from "@/lib/task-subtasks"
+import { seedComments, type TaskWorkspaceData } from "@/lib/task-workspace"
+import "@/components/calendar/calendar-page.css"
+
+type QuickCreate = { day: Date; x: number; y: number }
+
+const emptyDraft = (day: Date, start = "10:00"): MeetingDraft => ({
+  title: "",
+  date: toIsoDay(day),
+  start,
+  end: timeOfMinutes(minutesOf(start) + 60),
+  participants: [],
+  location: "",
+  description: "",
+})
+
+export function CalendarPage({
+  leads,
+  onOpenLead,
+  onOpenDeal,
+  onLeadUpdated,
+}: {
+  leads: Lead[]
+  onOpenLead: (leadId: string) => void
+  onOpenDeal: (dealId: string) => void
+  onLeadUpdated: (lead: Lead) => void
+}) {
+  const [selected, setSelected] = useState(PROTOTYPE_TODAY)
+  const [miniMonth, setMiniMonth] = useState(PROTOTYPE_TODAY)
+  const [view, setView] = useState<CalendarView>("week")
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [showTasks, setShowTasks] = useState(true)
+  const [showMeetings, setShowMeetings] = useState(true)
+  const [meetings, setMeetings] = useState<Meeting[]>(seedMeetings)
+  const [meetingForm, setMeetingForm] = useState<MeetingDraft | null>(null)
+  const [openedMeetingId, setOpenedMeetingId] = useState<string | null>(null)
+  const [quickCreate, setQuickCreate] = useState<QuickCreate | null>(null)
+  const [createTaskOpen, setCreateTaskOpen] = useState(false)
+  const [openedTaskId, setOpenedTaskId] = useState<number | null>(null)
+  const [subtaskOverrides, setSubtaskOverrides] = useState<Record<string, Subtask[]>>({})
+  const [workspaceData, setWorkspaceData] = useState<Record<number, TaskWorkspaceData>>({})
+
+  // Same SWR key as the «Задачи» section: both screens read and refresh one shared task dataset.
+  const { data: items, mutate } = useSWR("all-tasks", () => getAllTasks())
+  const taskRows = useMemo(() => (items ?? []).map(regularRow).filter((row) => row.recurrence || parseDay(row.dueDate) !== null), [items])
+  const storageLead = leads.find((lead) => !lead.id.startsWith("INT-"))
+
+  const goTo = (date: Date) => {
+    setSelected(date)
+    setMiniMonth(date)
+  }
+  const changeView = (next: CalendarView) => setView(next)
+
+  useEffect(() => {
+    if (!quickCreate) return
+    const close = () => setQuickCreate(null)
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close() }
+    window.addEventListener("pointerdown", close)
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("resize", close)
+    return () => {
+      window.removeEventListener("pointerdown", close)
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("resize", close)
+    }
+  }, [quickCreate])
+
+  const openedMeeting = meetings.find((meeting) => meeting.id === openedMeetingId) ?? null
+  const openedItem = useMemo(() => (items ?? []).find((item) => item.id === openedTaskId) ?? null, [items, openedTaskId])
+  const openedWorkspace = useMemo(() => {
+    if (!openedItem) return null
+    const creator = regularRow(openedItem).creator
+    const seed: TaskWorkspaceData = { results: [], comments: seedComments(openedItem.id, creator, openedItem.executor, openedItem.createdAt) }
+    const relatedTasks = (openedItem.meta.linkedTaskIds ?? []).flatMap((id) => {
+      const task = (items ?? []).find((entry) => entry.id === id)
+      return task ? [{ id, title: task.title }] : []
+    })
+    return { seed, relatedTasks, data: workspaceData[openedItem.id] ?? seed }
+  }, [openedItem, items, workspaceData])
+
+  const subtasksOf = (key: string) => subtaskOverrides[key] ?? seedSubtasks(key)
+  const patchWorkspace = (taskId: number, seed: TaskWorkspaceData, patch: (data: TaskWorkspaceData) => TaskWorkspaceData) =>
+    setWorkspaceData((current) => ({ ...current, [taskId]: patch(current[taskId] ?? seed) }))
+
+  const saveMeeting = (draft: MeetingDraft) => {
+    const saved: Meeting = { ...draft, id: draft.id ?? `m-${Date.now()}` }
+    setMeetings((current) => (draft.id ? current.map((meeting) => (meeting.id === draft.id ? saved : meeting)) : [...current, saved]))
+    setMeetingForm(null)
+    const day = parseDay(saved.date)
+    if (day) {
+      const visible = view === "month" ? day.getMonth() === selected.getMonth() && day.getFullYear() === selected.getFullYear() : daysForView(view, selected).some((item) => isSameDay(item, day))
+      if (!visible) goTo(day)
+    }
+    setShowMeetings(true)
+    toast.success(draft.id ? "Встреча обновлена" : "Встреча создана")
+  }
+
+  const deleteMeeting = (id: string) => {
+    setMeetings((current) => current.filter((meeting) => meeting.id !== id))
+    setOpenedMeetingId(null)
+    toast.success("Встреча удалена")
+  }
+
+  const editOpenedMeeting = () => {
+    if (!openedMeeting) return
+    setMeetingForm({ ...openedMeeting })
+    setOpenedMeetingId(null)
+  }
+
+  const openTask = (row: TaskRow) => { if (typeof row.id === "number") setOpenedTaskId(row.id) }
+  const days = daysForView(view, selected)
+
+  return (
+    <section className="cal-page" aria-label="Календарь">
+      {sidebarOpen && (
+        <CalendarSidebar
+          month={miniMonth}
+          selected={selected}
+          showTasks={showTasks}
+          showMeetings={showMeetings}
+          canCreateTask={Boolean(storageLead)}
+          onMonthChange={setMiniMonth}
+          onSelect={goTo}
+          onShowTasks={setShowTasks}
+          onShowMeetings={setShowMeetings}
+          onCreateTask={() => setCreateTaskOpen(true)}
+          onCreateMeeting={() => setMeetingForm(emptyDraft(selected))}
+        />
+      )}
+
+      <div className="cal-main">
+        <CalendarToolbar
+          title={periodTitle(view, selected)}
+          view={view}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen((value) => !value)}
+          onToday={() => goTo(PROTOTYPE_TODAY)}
+          onPrevious={() => goTo(shiftSelected(view, selected, -1))}
+          onNext={() => goTo(shiftSelected(view, selected, 1))}
+          onViewChange={changeView}
+        />
+
+        <div className="cal-surface">
+          {view === "month" ? (
+            <CalendarMonthGrid
+              selected={selected}
+              tasks={taskRows}
+              meetings={meetings}
+              showTasks={showTasks}
+              showMeetings={showMeetings}
+              onSelectDay={setSelected}
+              onOpenTask={openTask}
+              onOpenMeeting={(meeting) => setOpenedMeetingId(meeting.id)}
+              onQuickCreate={(day, point) => setQuickCreate({ day, ...point })}
+            />
+          ) : (
+            <CalendarTimeGrid
+              key={view}
+              days={days}
+              selected={selected}
+              tasks={taskRows}
+              meetings={meetings}
+              showTasks={showTasks}
+              showMeetings={showMeetings}
+              onSelectDay={setSelected}
+              onOpenTask={openTask}
+              onOpenMeeting={(meeting) => setOpenedMeetingId(meeting.id)}
+              onCreateAt={(day, time) => setMeetingForm(emptyDraft(day, time))}
+            />
+          )}
+        </div>
+      </div>
+
+      {quickCreate && (
+        <div
+          className="cal-quick-menu"
+          role="menu"
+          style={{ left: Math.min(quickCreate.x, window.innerWidth - 190), top: Math.min(quickCreate.y, window.innerHeight - 110) }}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <p>{quickCreate.day.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}</p>
+          <button type="button" role="menuitem" disabled={!storageLead} onClick={() => { setQuickCreate(null); setCreateTaskOpen(true) }}><ListTodo aria-hidden="true" />Задача</button>
+          <button type="button" role="menuitem" onClick={() => { setMeetingForm(emptyDraft(quickCreate.day)); setQuickCreate(null) }}><Users aria-hidden="true" />Встреча</button>
+        </div>
+      )}
+
+      {meetingForm && <MeetingFormDialog key={meetingForm.id ?? "new"} draft={meetingForm} onClose={() => setMeetingForm(null)} onSave={saveMeeting} />}
+      {openedMeeting && <MeetingDetailsDialog meeting={openedMeeting} onClose={() => setOpenedMeetingId(null)} onEdit={editOpenedMeeting} onDelete={() => deleteMeeting(openedMeeting.id)} />}
+
+      {createTaskOpen && storageLead && (
+        <TaskCreateDialog
+          lead={storageLead}
+          open
+          standalone
+          onOpenChange={(open) => { if (!open) setCreateTaskOpen(false) }}
+          onLeadUpdated={onLeadUpdated}
+          onCreated={() => { setShowTasks(true); void mutate() }}
+        />
+      )}
+
+      {openedItem && openedWorkspace && (
+        <TaskDetailDialog
+          key={openedItem.id}
+          item={openedItem}
+          subtasks={subtasksOf(`task-${openedItem.id}`)}
+          relatedTasks={openedWorkspace.relatedTasks}
+          results={openedWorkspace.data.results}
+          comments={openedWorkspace.data.comments}
+          onToggleSubtask={(subtaskId) => setSubtaskOverrides((current) => ({ ...current, [`task-${openedItem.id}`]: (current[`task-${openedItem.id}`] ?? seedSubtasks(`task-${openedItem.id}`)).map((item) => (item.id === subtaskId ? { ...item, done: !item.done } : item)) }))}
+          onAddResult={(result) => patchWorkspace(openedItem.id, openedWorkspace.seed, (data) => ({ ...data, results: [...data.results, result] }))}
+          onAddComment={(comment) => patchWorkspace(openedItem.id, openedWorkspace.seed, (data) => ({ ...data, comments: [...data.comments, comment] }))}
+          onOpenTask={(id) => setOpenedTaskId(id)}
+          onOpenChange={(open) => { if (!open) setOpenedTaskId(null) }}
+          onOpenEntity={(entity) => { setOpenedTaskId(null); if (entity.kind === "lead") onOpenLead(entity.id); else onOpenDeal(entity.id) }}
+          onChanged={(lead) => { onLeadUpdated(lead); void mutate() }}
+        />
+      )}
+    </section>
+  )
+}
