@@ -38,7 +38,6 @@ export type LeadTaskRow = {
   description: string
   dueDate: string
   owner: string
-  priority: string
   createdAt: string
 }
 
@@ -344,7 +343,6 @@ export async function getLeadTasks(leadId: string): Promise<LeadTaskRow[]> {
       description: row.description,
       dueDate: row.dueDate,
       owner: row.owner,
-      priority: row.priority,
       createdAt: row.createdAt.toISOString(),
     }))
 }

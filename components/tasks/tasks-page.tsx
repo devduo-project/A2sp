@@ -8,7 +8,7 @@ import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
-import { DeadlineFilter, ExecutorFilter, PriorityFilter } from "@/components/tasks/task-filters"
+import { DeadlineFilter, ExecutorFilter } from "@/components/tasks/task-filters"
 import { TaskTitleCell, type TaskRowActions } from "@/components/tasks/task-title-cell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -179,7 +179,6 @@ export function TasksPage({
         title: row.title,
         description: row.description,
         dueDate: row.dueDate,
-        priority: row.priority,
         createdAt: new Date().toISOString(),
         executor: row.executor,
         status: "Новая",
@@ -233,8 +232,7 @@ export function TasksPage({
           <FilterSelect label="Моя роль в задаче" value={filters.participation} options={participationOptions} onChange={(value) => update({ participation: value as Participation })} />
           <FilterSelect label="Статус" value={filters.status} options={statusFilterOptions} onChange={(status) => update({ status })} />
           <FilterSelect label="Контекст" value={filters.context} options={contextFilterOptions} onChange={(context) => update({ context })} />
-          <PriorityFilter value={filters.priorities} onChange={(priorities) => update({ priorities })} />
-          <DeadlineFilter value={filters.deadline} onChange={(deadline) => update({ deadline })} />
+              <DeadlineFilter value={filters.deadline} onChange={(deadline) => update({ deadline })} />
           <ExecutorFilter value={filters.executors} onChange={(executors) => update({ executors })} />
           {hasFilters && <Button type="button" variant="ghost" onClick={() => setFilters(emptyTaskFilters)}><RotateCcw data-icon="inline-start" />Сбросить</Button>}
         </div>

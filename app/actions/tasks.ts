@@ -12,7 +12,6 @@ export type TaskListItem = {
   title: string
   description: string
   dueDate: string
-  priority: string
   createdAt: string
   executor: string
   status: string
@@ -53,7 +52,6 @@ export async function getAllTasks(): Promise<TaskListItem[]> {
       title: row.title,
       description: row.description,
       dueDate: row.dueDate,
-      priority: row.priority,
       createdAt: row.createdAt.toISOString(),
       executor: row.owner,
       status: meta.status,

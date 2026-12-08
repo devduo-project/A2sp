@@ -75,7 +75,6 @@ export function TaskDetailDialog({
             </Select>
           </Field>
           <Field label="Крайний срок">{item.dueDate ? formatDateTime(item.dueDate) : "Без срока"}</Field>
-          <Field label="Приоритет">{item.priority || "—"}</Field>
           <Field label="Постановщик">{meta.creatorId === "crm-prototype-user" ? CURRENT_EMPLOYEE : "—"}</Field>
           <Field label="Исполнитель">{item.executor || "—"}</Field>
           <Field label="Соисполнители">{meta.coExecutors?.length ? meta.coExecutors.join(", ") : "—"}</Field>

@@ -2,7 +2,6 @@ import type { TaskListItem } from "@/app/actions/tasks"
 import { COMPLETED_STATUS, CURRENT_EMPLOYEE, taskStatusLabel, type TaskContext, type TaskRecurrence } from "@/lib/lead-details"
 import { employeeId, type QualificationTask } from "@/lib/qualification-task"
 import { employees } from "@/lib/employees"
-import { taskPriorities } from "@/lib/task-priorities"
 
 export type TaskRow = {
   key: string
@@ -12,7 +11,6 @@ export type TaskRow = {
   title: string
   description: string
   dueDate: string
-  priority: string
   createdAt: string
   executor: string
   creator: string
@@ -58,8 +56,6 @@ export const statusFilterOptions = [
   ...(["Новая", "В работе", "Ждёт проверки", "Выполнена", "Отложена"] as const).map((status) => ({ id: status, label: taskStatusLabel(status) })),
 ]
 
-export const priorityOptions = taskPriorities.map((priority) => ({ id: priority, label: priority }))
-
 export const isCompleted = (status: string) => status === COMPLETED_STATUS
 
 const surname = (name: string) => name.trim().split(/\s+/).at(-1) ?? name
@@ -85,7 +81,6 @@ export function regularRow(item: TaskListItem): TaskRow {
     title: item.title,
     description: item.description,
     dueDate: item.dueDate,
-    priority: item.priority,
     createdAt: item.createdAt,
     executor: item.executor,
     creator: creatorName(item.meta.creatorId),
@@ -108,7 +103,6 @@ export function systemRow(task: QualificationTask, title: string, executor: stri
     title,
     description: task.description ?? "",
     dueDate: "",
-    priority: "",
     createdAt: task.createdAt,
     executor,
     creator: "Система",
@@ -215,7 +209,6 @@ export type TaskFilters = {
   participation: Participation
   status: string
   context: string
-  priorities: string[]
   deadline: DeadlineFilter
   executors: string[]
 }
@@ -225,7 +218,6 @@ export const emptyTaskFilters: TaskFilters = {
   participation: "all",
   status: "all",
   context: "all",
-  priorities: [],
   deadline: { presets: [], range: null },
   executors: [],
 }
@@ -240,7 +232,6 @@ export function filterTasks(rows: TaskRow[], filters: TaskFilters, now = Date.no
     if (filters.participation === "observer" && !row.observers.includes(CURRENT_EMPLOYEE)) return false
     if (filters.status !== "all" && row.status !== filters.status) return false
     if (filters.context !== "all" && row.context !== filters.context) return false
-    if (filters.priorities.length && !filters.priorities.includes(row.priority)) return false
     if (filters.executors.length && !filters.executors.includes(row.executor)) return false
     return matchesDeadline(row, filters.deadline, now)
   })
