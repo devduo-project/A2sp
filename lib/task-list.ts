@@ -150,7 +150,7 @@ const startOfDay = (time: number) => {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
-function occursOn(recurrence: TaskRecurrence, day: Date): boolean {
+export function occursOn(recurrence: TaskRecurrence, day: Date): boolean {
   const start = parseDay(recurrence.startDate)
   if (!start) return false
   const diff = dayNumber(day) - dayNumber(start)
