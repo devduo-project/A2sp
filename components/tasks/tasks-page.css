@@ -189,10 +189,19 @@
 .board-title:focus-visible, .board-check:focus-visible, .board-sub-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .board-card.is-done .board-title { color: var(--muted-foreground); }
 .board-check { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; transition: color .15s ease, background-color .15s ease; }
-.board-check svg { width: 18px; height: 18px; }
-.board-check:hover { color: oklch(.5 .13 155); background: color-mix(in oklab, oklch(.62 .14 155) 14%, transparent); }
-.board-check.is-checked { background: oklch(.62 .14 155); color: white; }
+.board-check { border: 1.5px solid currentColor; }
+.board-check svg { width: 13px; height: 13px; }
+.board-check[data-step="Новая"] svg { margin-left: 1px; }
+.board-check:hover { color: var(--ring); background: color-mix(in oklab, var(--ring) 12%, transparent); }
+.board-check[data-step="Ждёт проверки"]:hover { color: oklch(.5 .13 155); background: color-mix(in oklab, oklch(.62 .14 155) 14%, transparent); }
+.board-check.is-static { cursor: default; border-color: transparent; }
+.board-check.is-static:hover { color: var(--muted-foreground); background: transparent; }
+.board-check.is-checked, .board-check.is-checked:hover { border-color: transparent; background: oklch(.62 .14 155); color: white; }
 .board-check.is-checked svg { width: 14px; height: 14px; }
+.board-tooltip { font-size: 12px; font-weight: 500; animation-duration: .18s; }
+.board-card.is-arriving { animation: board-card-arrive .45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes board-card-arrive { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .board-card.is-arriving { animation: none; } }
 .board-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 30px; }
 .board-deadline { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--primary); font-size: 12px; font-weight: 600; }
 .board-deadline svg { width: 13px; height: 13px; flex: none; color: var(--ring); }

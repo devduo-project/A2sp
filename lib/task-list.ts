@@ -58,6 +58,15 @@ export const statusFilterOptions = [
 
 export const isCompleted = (status: string) => status === COMPLETED_STATUS
 
+const nextStatusByStatus: Record<string, string> = {
+  "Новая": "В работе",
+  "В работе": "Ждёт проверки",
+  "Ждёт проверки": COMPLETED_STATUS,
+}
+
+// Single source of truth for the sequential workflow; undefined means no further automatic step (completed, postponed).
+export const nextTaskStatus = (status: string): string | undefined => nextStatusByStatus[status]
+
 const surname = (name: string) => name.trim().split(/\s+/).at(-1) ?? name
 export const employeesBySurname = (query = "") => {
   const needle = query.trim().toLocaleLowerCase("ru-RU")
