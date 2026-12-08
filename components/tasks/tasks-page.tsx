@@ -2,7 +2,19 @@
 
 import { useMemo, useRef, useState } from "react"
 import useSWR from "swr"
-import { ArrowDown, ArrowUp, ChevronDown, Columns3, List, Plus, Repeat, RotateCcw, Search } from "lucide-react"
+import {
+  Archive,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ChevronDown,
+  Columns3,
+  List,
+  Plus,
+  Repeat,
+  RotateCcw,
+  Search,
+} from "lucide-react"
 import { toast } from "sonner"
 import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
@@ -142,7 +154,9 @@ export function TasksPage({
   const patchWorkspace = (taskId: number, seed: TaskWorkspaceData, patch: (data: TaskWorkspaceData) => TaskWorkspaceData) =>
     setWorkspaceData((current) => ({ ...current, [taskId]: patch(current[taskId] ?? seed) }))
 
-  const rows = useMemo<TaskRow[]>(() => {
+  const [showArchive, setShowArchive] = useState(false)
+
+  const allRows = useMemo<TaskRow[]>(() => {
     const regular = [...(items ?? []), ...copies].map(regularRow)
     const system = Object.values(systemTasks).flatMap((task) => {
       const lead = leads.find((item) => item.id === task.leadId)
@@ -151,10 +165,13 @@ export function TasksPage({
       return [systemRow(task, qualificationTaskTitle, executor, [lead.company, lead.request].filter(Boolean).join(" — "))]
     })
     return [...regular, ...system]
-      .filter((row) => !archivedKeys.includes(row.key))
       .map((row) => ({ ...row, title: titleOverrides[row.key] ?? row.title, status: statusOverrides[row.key] ?? row.status }))
       .sort((a, b) => (Date.parse(b.createdAt) - Date.parse(a.createdAt)) * (createdSort === "desc" ? 1 : -1))
-  }, [items, copies, systemTasks, leads, archivedKeys, titleOverrides, statusOverrides, createdSort])
+  }, [items, copies, systemTasks, leads, titleOverrides, statusOverrides, createdSort])
+
+  const activeRows = useMemo(() => allRows.filter((row) => !archivedKeys.includes(row.key)), [allRows, archivedKeys])
+  const archivedRows = useMemo(() => allRows.filter((row) => archivedKeys.includes(row.key)), [allRows, archivedKeys])
+  const rows = showArchive ? archivedRows : activeRows
 
   const visible = useMemo(() => filterTasks(rows, filters), [rows, filters])
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(emptyTaskFilters)
@@ -228,6 +245,12 @@ export function TasksPage({
     },
   }
 
+  const restoreFromArchive = (row: TaskRow) => {
+    setArchivedKeys((current) => current.filter((key) => key !== row.key))
+    toast.success("Задача возвращена из архива")
+  }
+  const listActions: TaskRowActions = showArchive ? { ...rowActions, onRestore: restoreFromArchive } : rowActions
+
   const saveTitle = (row: TaskRow, title: string) => {
     setTitleOverrides((current) => ({ ...current, [row.key]: title }))
     setEditingKey(null)
@@ -248,11 +271,13 @@ export function TasksPage({
   return (
     <section className="tasks-page" aria-labelledby="tasks-page-title">
       <header className="tasks-page-head">
-        <h1 id="tasks-page-title">Задачи</h1>
-        <div className="tasks-page-actions">
-          <Button type="button" variant="outline" onClick={onSimulateIntegration}><Plus data-icon="inline-start" />Симулировать лид из интеграции</Button>
-          <Button type="button" onClick={() => setCreateOpen(true)} disabled={!storageLead}><Plus data-icon="inline-start" />Поставить задачу</Button>
-        </div>
+        <h1 id="tasks-page-title">{showArchive ? "Архив задач" : "Задачи"}</h1>
+        {!showArchive && (
+          <div className="tasks-page-actions">
+            <Button type="button" variant="outline" onClick={onSimulateIntegration}><Plus data-icon="inline-start" />Симулировать лид из интеграции</Button>
+            <Button type="button" onClick={() => setCreateOpen(true)} disabled={!storageLead}><Plus data-icon="inline-start" />Поставить задачу</Button>
+          </div>
+        )}
       </header>
 
       <div className="tasks-toolbar">
@@ -260,9 +285,20 @@ export function TasksPage({
           <Search aria-hidden="true" />
           <Input value={filters.query} onChange={(event) => update({ query: event.target.value })} placeholder="Поиск по названию, описанию, лиду, сделке, исполнителю" aria-label="Поиск задач" />
         </label>
-        <div className="tasks-view-switch" role="group" aria-label="Режим отображения задач">
-          <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><List aria-hidden="true" />Список</button>
-          <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><Columns3 aria-hidden="true" />План</button>
+        <div className="tasks-toolbar-row">
+          {showArchive ? (
+            <p className="tasks-archive-hint">Здесь хранятся задачи, перемещённые в архив. Верните задачу через меню действий.</p>
+          ) : (
+            <div className="tasks-view-switch" role="group" aria-label="Режим отображения задач">
+              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><List aria-hidden="true" />Список</button>
+              <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><Columns3 aria-hidden="true" />План</button>
+            </div>
+          )}
+          <button type="button" className="tasks-archive-toggle" aria-pressed={showArchive} onClick={() => setShowArchive((value) => !value)}>
+            {showArchive ? <ArrowLeft aria-hidden="true" /> : <Archive aria-hidden="true" />}
+            {showArchive ? "К задачам" : "Архив"}
+            {!showArchive && archivedRows.length > 0 && <span className="tasks-archive-count" aria-label={`Задач в архиве: ${archivedRows.length}`}>{archivedRows.length}</span>}
+          </button>
         </div>
         <div className="tasks-filters">
           <FilterSelect label="Моя роль в задаче" value={filters.participation} options={participationOptions} onChange={(value) => update({ participation: value as Participation })} />
@@ -278,7 +314,7 @@ export function TasksPage({
 
       {error && <div className="tasks-empty" role="alert"><p>Не удалось загрузить задачи</p><Button type="button" variant="outline" onClick={() => void mutate()}>Повторить</Button></div>}
 
-      {view === "board" && !error && (
+      {view === "board" && !showArchive && !error && (
         <TasksBoard
           rows={visible}
           actions={rowActions}
@@ -292,8 +328,8 @@ export function TasksPage({
         />
       )}
 
-      {view === "list" && (
-      <div className="tasks-table-wrap" aria-label="Список задач">
+      {(view === "list" || showArchive) && (
+      <div className="tasks-table-wrap" aria-label={showArchive ? "Архив задач" : "Список задач"}>
         {visible.length > 0 && (
           <table className="tasks-table">
             <thead>
@@ -319,7 +355,7 @@ export function TasksPage({
               {visible.map((row) => (
                 <tr key={row.key} className={cn(isCompleted(row.status) && "is-done")}>
                   <td className="col-title">
-                    <TaskTitleCell row={row} editing={editingKey === row.key} subtasks={subtaskProgress(getSubtasks(row.key))} actions={rowActions} onSaveTitle={saveTitle} onCancelEdit={() => setEditingKey(null)} />
+                    <TaskTitleCell row={row} editing={editingKey === row.key} subtasks={subtaskProgress(getSubtasks(row.key))} actions={listActions} onSaveTitle={saveTitle} onCancelEdit={() => setEditingKey(null)} />
                   </td>
                   <td className="col-status"><span className="tasks-status" data-status={row.status}>{taskStatusLabel(row.status)}</span></td>
                   <td className="col-deadline"><DeadlineCell row={row} /></td>
@@ -339,8 +375,8 @@ export function TasksPage({
         )}
         {!isLoading && !error && visible.length === 0 && (
           <div className="tasks-empty">
-            <p>{rows.length === 0 ? "Задач пока нет" : "Нет задач по выбранным условиям"}</p>
-            <span>{rows.length === 0 ? "Поставьте первую задачу, чтобы она появилась здесь." : "Измените фильтры или сбросьте их."}</span>
+            <p>{rows.length === 0 ? (showArchive ? "Архив пуст" : "Задач пока нет") : "Нет задач по выбранным условиям"}</p>
+            <span>{rows.length === 0 ? (showArchive ? "Задачи, помещённые в архив, появятся здесь." : "Поставьте первую задачу, чтобы она появилась здесь.") : "Измените фильтры или сбросьте их."}</span>
           </div>
         )}
       </div>
