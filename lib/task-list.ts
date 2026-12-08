@@ -103,6 +103,13 @@ export function regularRow(item: TaskListItem): TaskRow {
   }
 }
 
+export function extraParticipants(row: Pick<TaskRow, "executor" | "coExecutors" | "observers">) {
+  return [
+    ...row.coExecutors.filter((name) => name !== row.executor).map((name) => ({ role: "Соисполнитель", name })),
+    ...row.observers.map((name) => ({ role: "Наблюдатель", name })),
+  ].filter((item, index, list) => list.findIndex((other) => other.role === item.role && other.name === item.name) === index)
+}
+
 export function systemRow(task: QualificationTask, title: string, executor: string, entityName: string): TaskRow {
   return {
     key: `system-${task.id}`,

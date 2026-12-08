@@ -1,4 +1,4 @@
-export type Subtask = { id: string; title: string; done: boolean }
+export type Subtask = { id: string; title: string; done: boolean; dueDate?: string }
 
 const subtaskTitles = [
   "Согласовать состав работ",

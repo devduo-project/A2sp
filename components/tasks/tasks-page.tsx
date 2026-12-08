@@ -35,6 +35,7 @@ import {
   type TaskRow,
 } from "@/lib/task-list"
 import { seedSubtasks, subtaskProgress, type Subtask } from "@/lib/task-subtasks"
+import { seedComments, type TaskWorkspaceData } from "@/lib/task-workspace"
 import { cn } from "@/lib/utils"
 import "@/components/tasks/tasks-page.css"
 
@@ -136,6 +137,11 @@ export function TasksPage({
       [key]: (current[key] ?? seedSubtasks(key)).map((item) => (item.id === subtaskId ? { ...item, done: !item.done } : item)),
     }))
 
+  // Results and comments of the task workspace are prototype state: kept per task while the page is mounted, never persisted.
+  const [workspaceData, setWorkspaceData] = useState<Record<number, TaskWorkspaceData>>({})
+  const patchWorkspace = (taskId: number, seed: TaskWorkspaceData, patch: (data: TaskWorkspaceData) => TaskWorkspaceData) =>
+    setWorkspaceData((current) => ({ ...current, [taskId]: patch(current[taskId] ?? seed) }))
+
   const rows = useMemo<TaskRow[]>(() => {
     const regular = [...(items ?? []), ...copies].map(regularRow)
     const system = Object.values(systemTasks).flatMap((task) => {
@@ -161,6 +167,18 @@ export function TasksPage({
     const key = `task-${found.id}`
     return { ...found, title: titleOverrides[key] ?? found.title, status: statusOverrides[key] ?? found.status }
   }, [openedKey, items, copies, titleOverrides, statusOverrides])
+
+  const openedWorkspace = useMemo(() => {
+    if (!openedItem) return null
+    const creator = regularRow(openedItem).creator
+    const seed: TaskWorkspaceData = { results: [], comments: seedComments(openedItem.id, creator, openedItem.executor, openedItem.createdAt) }
+    const all = [...(items ?? []), ...copies]
+    const relatedTasks = (openedItem.meta.linkedTaskIds ?? []).flatMap((id) => {
+      const task = all.find((entry) => entry.id === id)
+      return task ? [{ id, title: titleOverrides[`task-${id}`] ?? task.title }] : []
+    })
+    return { seed, relatedTasks, data: workspaceData[openedItem.id] ?? seed }
+  }, [openedItem, items, copies, titleOverrides, workspaceData])
 
   const openRow = (row: TaskRow) => {
     if (row.source === "system") onOpenSystemTask(row.leadId)
@@ -338,9 +356,18 @@ export function TasksPage({
           onCreated={() => { void mutate() }}
         />
       )}
-      {openedItem && (
+      {openedItem && openedWorkspace && (
         <TaskDetailDialog
+          key={openedItem.id}
           item={openedItem}
+          subtasks={getSubtasks(`task-${openedItem.id}`)}
+          relatedTasks={openedWorkspace.relatedTasks}
+          results={openedWorkspace.data.results}
+          comments={openedWorkspace.data.comments}
+          onToggleSubtask={(subtaskId) => toggleSubtask(`task-${openedItem.id}`, subtaskId)}
+          onAddResult={(result) => patchWorkspace(openedItem.id, openedWorkspace.seed, (data) => ({ ...data, results: [...data.results, result] }))}
+          onAddComment={(comment) => patchWorkspace(openedItem.id, openedWorkspace.seed, (data) => ({ ...data, comments: [...data.comments, comment] }))}
+          onOpenTask={(id) => setOpenedKey(id)}
           onOpenChange={(open) => { if (!open) setOpenedKey(null) }}
           onOpenEntity={(entity) => { setOpenedKey(null); if (entity.kind === "lead") onOpenLead(entity.id); else onOpenDeal(entity.id) }}
           onLocalStatusChange={openedItem.id < 0 ? (status) => setLocalStatus(`task-${openedItem.id}`, status) : undefined}
