@@ -35,13 +35,14 @@ export async function getAllTasks(): Promise<TaskListItem[]> {
   for (const row of taskRows) {
     const meta: TaskMeta = leadById.get(row.leadId)?.details?.taskMeta?.[String(row.id)] ?? { status: "Новая" }
     if (meta.status === DRAFT_STATUS) continue
-    // Tasks created before contexts existed belong to the lead they were created in.
     const context: TaskContext = meta.context ?? "lead"
     let entity: TaskListItem["entity"] = null
     if (context === "lead") {
-      const id = meta.leadId ?? row.leadId
-      const name = leadName(id)
-      if (name) entity = { kind: "lead", id, name }
+      // Tasks created before contexts existed belong to the lead they were created in;
+      // a task with an explicit context links to a lead only when one was chosen.
+      const id = meta.context ? meta.leadId : row.leadId
+      const name = id ? leadName(id) : ""
+      if (id && name) entity = { kind: "lead", id, name }
     } else if (context === "deal" && meta.dealId) {
       const deal = deals.find((item) => item.id === meta.dealId)
       if (deal) entity = { kind: "deal", id: deal.id, name: [deal.company, deal.service].filter(Boolean).join(" — ") }
