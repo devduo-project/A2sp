@@ -28,11 +28,13 @@ export function TaskDetailDialog({
   onOpenChange,
   onOpenEntity,
   onChanged,
+  onLocalStatusChange,
 }: {
   item: TaskListItem
   onOpenChange: (open: boolean) => void
   onOpenEntity: (entity: NonNullable<TaskListItem["entity"]>) => void
   onChanged: (lead: Lead) => void
+  onLocalStatusChange?: (status: string) => void
 }) {
   const [pending, setPending] = useState(false)
   const { meta } = item
@@ -40,6 +42,10 @@ export function TaskDetailDialog({
 
   const changeStatus = async (status: string) => {
     if (status === item.status || pending) return
+    if (onLocalStatusChange) {
+      onLocalStatusChange(status)
+      return
+    }
     setPending(true)
     try {
       const updated = await updateLeadDetails(item.hostLeadId, { details: { taskMeta: { [item.id]: { ...meta, status: status as typeof meta.status } } } })

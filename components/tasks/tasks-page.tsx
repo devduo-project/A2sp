@@ -1,19 +1,20 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import useSWR from "swr"
-import { ChevronDown, Plus, Repeat, RotateCcw, Search } from "lucide-react"
-import { getAllTasks } from "@/app/actions/tasks"
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Repeat, RotateCcw, Search } from "lucide-react"
+import { toast } from "sonner"
+import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
 import { DeadlineFilter, ExecutorFilter, PriorityFilter } from "@/components/tasks/task-filters"
-import { Badge } from "@/components/ui/badge"
+import { TaskTitleCell, type TaskRowActions } from "@/components/tasks/task-title-cell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { employees } from "@/lib/employees"
-import { taskContexts, taskStatusLabel } from "@/lib/lead-details"
+import { COMPLETED_STATUS, taskContexts, taskStatusLabel } from "@/lib/lead-details"
 import { employeeId, qualificationTaskTitle, type QualificationTaskMap } from "@/lib/qualification-task"
 import {
   contextFilterOptions,
@@ -69,16 +70,14 @@ function DeadlineCell({ row }: { row: TaskRow }) {
 
 function ParticipantsCell({ row }: { row: TaskRow }) {
   const [expanded, setExpanded] = useState(false)
-  const observer = row.observers[0]
   const extras = [
     ...row.coExecutors.filter((name) => name !== row.executor).map((name) => ({ role: "Соисполнитель", name })),
-    ...row.observers.slice(1).map((name) => ({ role: "Наблюдатель", name })),
+    ...row.observers.map((name) => ({ role: "Наблюдатель", name })),
   ].filter((item, index, list) => list.findIndex((other) => other.role === item.role && other.name === item.name) === index)
   return (
     <div className="tasks-people">
       <p><span>Исполнитель:</span> {row.executor || "не указан"}</p>
       <p><span>Постановщик:</span> {row.creator}</p>
-      <p><span>Наблюдатель:</span> {observer ?? <em className="tasks-muted">не назначен</em>}</p>
       {extras.length > 0 && (
         <>
           <button type="button" className="tasks-more" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
@@ -115,27 +114,98 @@ export function TasksPage({
   const [createOpen, setCreateOpen] = useState(false)
   const [openedKey, setOpenedKey] = useState<number | null>(null)
   const { data: items, error, isLoading, mutate } = useSWR("all-tasks", () => getAllTasks())
+  // Row actions live in local prototype state only; nothing here is written to the database.
+  const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({})
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({})
+  const [archivedKeys, setArchivedKeys] = useState<string[]>([])
+  const [copies, setCopies] = useState<TaskListItem[]>([])
+  const [editingKey, setEditingKey] = useState<string | null>(null)
+  const [createdSort, setCreatedSort] = useState<"desc" | "asc">("desc")
+  const copyCounter = useRef(0)
 
   const rows = useMemo<TaskRow[]>(() => {
-    const regular = (items ?? []).map(regularRow)
+    const regular = [...(items ?? []), ...copies].map(regularRow)
     const system = Object.values(systemTasks).flatMap((task) => {
       const lead = leads.find((item) => item.id === task.leadId)
       if (!lead) return []
       const executor = employees.find((name) => employeeId(name) === task.assigneeId) ?? lead.owner
       return [systemRow(task, qualificationTaskTitle, executor, [lead.company, lead.request].filter(Boolean).join(" — "))]
     })
-    return [...regular, ...system].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-  }, [items, systemTasks, leads])
+    return [...regular, ...system]
+      .filter((row) => !archivedKeys.includes(row.key))
+      .map((row) => ({ ...row, title: titleOverrides[row.key] ?? row.title, status: statusOverrides[row.key] ?? row.status }))
+      .sort((a, b) => (Date.parse(b.createdAt) - Date.parse(a.createdAt)) * (createdSort === "desc" ? 1 : -1))
+  }, [items, copies, systemTasks, leads, archivedKeys, titleOverrides, statusOverrides, createdSort])
 
   const visible = useMemo(() => filterTasks(rows, filters), [rows, filters])
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(emptyTaskFilters)
   const update = (patch: Partial<TaskFilters>) => setFilters((current) => ({ ...current, ...patch }))
   const storageLead = leads.find((lead) => !lead.id.startsWith("INT-"))
-  const openedItem = openedKey === null ? null : (items ?? []).find((item) => item.id === openedKey) ?? null
+  const openedItem = useMemo(() => {
+    if (openedKey === null) return null
+    const found = [...(items ?? []), ...copies].find((item) => item.id === openedKey)
+    if (!found) return null
+    const key = `task-${found.id}`
+    return { ...found, title: titleOverrides[key] ?? found.title, status: statusOverrides[key] ?? found.status }
+  }, [openedKey, items, copies, titleOverrides, statusOverrides])
 
   const openRow = (row: TaskRow) => {
     if (row.source === "system") onOpenSystemTask(row.leadId)
     else setOpenedKey(row.id as number)
+  }
+
+  const rowActions: TaskRowActions = {
+    onOpen: openRow,
+    onComplete: (row) => {
+      setStatusOverrides((current) => ({ ...current, [row.key]: COMPLETED_STATUS }))
+      toast.success("Задача отмечена выполненной")
+    },
+    onRename: (row) => setEditingKey(row.key),
+    onArchive: (row) => {
+      setArchivedKeys((current) => [...current, row.key])
+      setEditingKey((current) => (current === row.key ? null : current))
+      toast("Задача перемещена в архив", {
+        action: { label: "Вернуть", onClick: () => setArchivedKeys((current) => current.filter((key) => key !== row.key)) },
+      })
+    },
+    onDuplicate: (row) => {
+      const original = row.source === "regular" ? [...(items ?? []), ...copies].find((item) => item.id === row.id) : undefined
+      copyCounter.current -= 1
+      const id = copyCounter.current
+      const meta = { ...(original?.meta ?? { context: row.context }), status: "Новая" as const, creatorId: "crm-prototype-user" }
+      const copy: TaskListItem = {
+        id,
+        hostLeadId: original?.hostLeadId ?? row.leadId,
+        title: row.title,
+        description: row.description,
+        dueDate: row.dueDate,
+        priority: row.priority,
+        createdAt: new Date().toISOString(),
+        executor: row.executor,
+        status: "Новая",
+        context: row.context,
+        entity: row.entity,
+        meta,
+      }
+      setCopies((current) => [...current, copy])
+      toast.success("Задача продублирована")
+    },
+    onCopyLink: (row) => {
+      const link = `${window.location.origin}/?task=${encodeURIComponent(String(row.id))}`
+      void navigator.clipboard?.writeText(link).catch(() => undefined)
+      toast.success("Ссылка скопирована")
+    },
+  }
+
+  const saveTitle = (row: TaskRow, title: string) => {
+    setTitleOverrides((current) => ({ ...current, [row.key]: title }))
+    setEditingKey(null)
+    toast.success("Название обновлено")
+  }
+
+  const setLocalStatus = (key: string, status: string) => {
+    setStatusOverrides((current) => ({ ...current, [key]: status }))
+    toast.success(status === COMPLETED_STATUS ? "Задача завершена" : "Статус обновлён")
   }
 
   const openEntity = (row: TaskRow) => {
@@ -178,7 +248,18 @@ export function TasksPage({
           <table className="tasks-table">
             <thead>
               <tr>
-                <th scope="col" className="col-title">Название и статус</th>
+                <th scope="col" className="col-title" aria-sort={createdSort === "desc" ? "descending" : "ascending"}>
+                  <button
+                    type="button"
+                    className="tasks-sort"
+                    onClick={() => setCreatedSort((current) => (current === "desc" ? "asc" : "desc"))}
+                    title={createdSort === "desc" ? "Сначала новые. Нажмите, чтобы показать сначала старые" : "Сначала старые. Нажмите, чтобы показать сначала новые"}
+                  >
+                    Название и дата постановки
+                    {createdSort === "desc" ? <ArrowDown aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
+                  </button>
+                </th>
+                <th scope="col" className="col-status">Статус</th>
                 <th scope="col" className="col-deadline">Сроки</th>
                 <th scope="col" className="col-people">Участники</th>
                 <th scope="col" className="col-context">Контекст</th>
@@ -188,12 +269,9 @@ export function TasksPage({
               {visible.map((row) => (
                 <tr key={row.key} className={cn(isCompleted(row.status) && "is-done")}>
                   <td className="col-title">
-                    <button type="button" className="tasks-title" onClick={() => openRow(row)}>{row.title || "Без названия"}</button>
-                    <div className="tasks-title-badges">
-                      <span className="tasks-status" data-status={row.status}>{taskStatusLabel(row.status)}</span>
-                      {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
-                    </div>
+                    <TaskTitleCell row={row} editing={editingKey === row.key} actions={rowActions} onSaveTitle={saveTitle} onCancelEdit={() => setEditingKey(null)} />
                   </td>
+                  <td className="col-status"><span className="tasks-status" data-status={row.status}>{taskStatusLabel(row.status)}</span></td>
                   <td className="col-deadline"><DeadlineCell row={row} /></td>
                   <td className="col-people"><ParticipantsCell row={row} /></td>
                   <td className="col-context">
@@ -232,7 +310,12 @@ export function TasksPage({
           item={openedItem}
           onOpenChange={(open) => { if (!open) setOpenedKey(null) }}
           onOpenEntity={(entity) => { setOpenedKey(null); if (entity.kind === "lead") onOpenLead(entity.id); else onOpenDeal(entity.id) }}
-          onChanged={(lead) => { onLeadUpdated(lead); void mutate() }}
+          onLocalStatusChange={openedItem.id < 0 ? (status) => setLocalStatus(`task-${openedItem.id}`, status) : undefined}
+          onChanged={(lead) => {
+            setStatusOverrides((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== `task-${openedItem.id}`)))
+            onLeadUpdated(lead)
+            void mutate()
+          }}
         />
       )}
     </section>
