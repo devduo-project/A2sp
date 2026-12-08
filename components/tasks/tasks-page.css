@@ -149,7 +149,17 @@
   height: 14px;
 }
 
-/* View switcher */
+  /* Archive toggle */
+  .tasks-toolbar-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .tasks-archive-hint { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+  .tasks-archive-toggle { display: inline-flex; align-items: center; gap: 8px; height: 38px; margin-left: auto; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: oklch(1 0 0 / .6); color: var(--muted-foreground); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
+  .tasks-archive-toggle svg { width: 16px; height: 16px; }
+  .tasks-archive-toggle:hover { color: var(--primary); background: color-mix(in oklab, var(--ring) 8%, white); }
+  .tasks-archive-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .tasks-archive-toggle[aria-pressed="true"] { color: var(--primary); border-color: color-mix(in oklab, var(--ring) 45%, white); background: color-mix(in oklab, var(--ring) 10%, white); }
+  .tasks-archive-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in oklab, var(--ring) 16%, white); color: var(--primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  /* View switcher */
 .tasks-view-switch { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: oklch(1 0 0 / .6); }
 .tasks-view-switch button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted-foreground); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
 .tasks-view-switch button svg { width: 16px; height: 16px; }

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Archive, Check, CheckCircle2, Copy, Link2, ListChecks, MoreVertical, Pencil, X } from "lucide-react"
+import { Archive, ArchiveRestore, Check, CheckCircle2, Copy, Link2, ListChecks, MoreVertical, Pencil, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
@@ -22,6 +22,7 @@ export type TaskRowActions = {
   onSetStatus?: (row: TaskRow, status: string) => void
   onRename: (row: TaskRow) => void
   onArchive: (row: TaskRow) => void
+  onRestore?: (row: TaskRow) => void
   onDuplicate: (row: TaskRow) => void
   onCopyLink: (row: TaskRow) => void
 }
@@ -70,9 +71,15 @@ export function TaskActionsMenu({ row, actions }: { row: TaskRow; actions: TaskR
         <DropdownMenuItem onSelect={() => { renaming.current = true; actions.onRename(row) }}>
           <Pencil aria-hidden="true" />Переименовать
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.onArchive(row)}>
-          <Archive aria-hidden="true" />Поместить в архив
-        </DropdownMenuItem>
+        {actions.onRestore ? (
+          <DropdownMenuItem onSelect={() => actions.onRestore?.(row)}>
+            <ArchiveRestore aria-hidden="true" />Вернуть из архива
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem onSelect={() => actions.onArchive(row)}>
+            <Archive aria-hidden="true" />Поместить в архив
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => actions.onDuplicate(row)}>
           <Copy aria-hidden="true" />Дублировать
         </DropdownMenuItem>
