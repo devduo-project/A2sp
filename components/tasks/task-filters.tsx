@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { deadlinePresets, employeesBySurname, formatDay, parseDay, priorityOptions, type DeadlineFilter, type DeadlinePreset } from "@/lib/task-list"
+import { deadlinePresets, employeesBySurname, formatDay, parseDay, type DeadlineFilter, type DeadlinePreset } from "@/lib/task-list"
 import { cn } from "@/lib/utils"
 
 const toggle = <T extends string>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value])
@@ -36,17 +36,6 @@ function CheckOption({ checked, label, onChange }: { checked: boolean; label: st
       <Checkbox checked={checked} onCheckedChange={onChange} />
       <span>{label}</span>
     </label>
-  )
-}
-
-export function PriorityFilter({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
-  const summary = value.length === 0 ? "Приоритет" : value.length === 1 ? `Приоритет: ${value[0]}` : `Приоритет: ${value.length}`
-  return (
-    <FilterPopover label="Приоритет" summary={summary} active={value.length > 0}>
-      <div className="tasks-filter-list">
-        {priorityOptions.map((option) => <CheckOption key={option.id} checked={value.includes(option.id)} label={option.label} onChange={() => onChange(toggle(value, option.id))} />)}
-      </div>
-    </FilterPopover>
   )
 }
 

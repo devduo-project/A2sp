@@ -97,8 +97,7 @@ export function TasksTab({
                         : <strong>{task.title}</strong>}
                       {task.description && <p className="ld-muted">{task.description}</p>}
                       <div className="ld-task-tags">
-                        <Badge variant="secondary">{task.priority}</Badge>
-                        {source && <button type="button" className="ld-link" onClick={() => onOpenCommunication(source.id)}><Link2 aria-hidden="true" />Коммуникация: {source.subject}</button>}
+                                    {source && <button type="button" className="ld-link" onClick={() => onOpenCommunication(source.id)}><Link2 aria-hidden="true" />Коммуникация: {source.subject}</button>}
                         {sourceTask && <span className="ld-task-meta-label"><Link2 aria-hidden="true" />Основание: {sourceTask.title}</span>}
                         {meta?.creatorId === "crm-prototype-user" && <Badge variant="outline">Постановщик: Вы</Badge>}
                         {meta?.coExecutors?.map((name) => <Badge key={`co-${name}`} variant="outline">Соисполнитель: {name}</Badge>)}

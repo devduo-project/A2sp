@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type FormEvent } from "react"
 import useSWR, { useSWRConfig } from "swr"
-import { CalendarDays, Check, ChevronDown, CircleAlert, Link2, Repeat2, Search, UserRound, X } from "lucide-react"
+import { CalendarDays, Check, ChevronDown, Link2, Repeat2, Search, UserRound, X } from "lucide-react"
 import { toast } from "sonner"
 import { createLeadTask, publishLeadTaskDraft, saveLeadTaskDraft } from "@/app/actions/lead-records"
 import { getLeadTasks, updateLeadDetails, type LeadTaskRow } from "@/app/actions/lead-details"
@@ -20,7 +20,6 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { CURRENT_EMPLOYEE, DRAFT_STATUS, formatDateTime, taskContexts, type Communication, type StoredFile, type TaskContext, type TaskMeta, type TaskRecurrence, type TaskSource } from "@/lib/lead-details"
-import { taskPriorities } from "@/lib/task-priorities"
 
 const NO_SOURCE = "none"
 const PROTOTYPE_CREATOR_ID = "crm-prototype-user"
@@ -34,7 +33,6 @@ type TaskFormState = {
   leadId: string
   dealId: string
   dueDate: string
-  priority: string
   executor: string
   coExecutors: string[]
   observers: string[]
@@ -108,7 +106,6 @@ export function TaskCreateDialog({
     leadId: standalone ? "" : draft ? draftMeta?.leadId ?? "" : lead.id.startsWith("INT-") ? "" : lead.id,
     dealId: draftMeta?.dealId ?? "",
     dueDate: draft?.dueDate ?? "",
-    priority: draft?.priority ?? "Средний",
     executor: draft ? draft.owner : standalone ? CURRENT_EMPLOYEE : lead.owner || "",
     coExecutors: draftMeta?.coExecutors ?? [],
     observers: draftMeta?.observers ?? [],
@@ -269,7 +266,7 @@ export function TaskCreateDialog({
     setError("")
     setPending(true)
     try {
-      const values = { leadId: activeLead.id, title: form.title, description: form.description, dueDate: form.dueDate, owner: form.executor, priority: form.priority }
+      const values = { leadId: activeLead.id, title: form.title, description: form.description, dueDate: form.dueDate, owner: form.executor }
       const { id } = asDraft
         ? await saveLeadTaskDraft({ ...values, id: draft?.id })
         : draft ? await publishLeadTaskDraft(draft.id, values) : await createLeadTask(values)
@@ -405,13 +402,6 @@ export function TaskCreateDialog({
             <label className="task-create-field">
               <span className="task-create-label">Крайний срок</span>
               <span className="task-create-input-icon"><CalendarDays aria-hidden="true" /><Input type="datetime-local" value={form.dueDate} onChange={(event) => updateForm({ dueDate: event.target.value })} aria-label="Крайний срок" /></span>
-            </label>
-            <label className="task-create-field">
-              <span className="task-create-label">Приоритет <CircleAlert className="task-create-priority-icon" aria-hidden="true" /></span>
-              <Select value={form.priority} onValueChange={(priority) => updateForm({ priority })}>
-                <SelectTrigger aria-label="Приоритет"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectGroup>{taskPriorities.map((priority) => <SelectItem key={priority} value={priority}>{priority}</SelectItem>)}</SelectGroup></SelectContent>
-              </Select>
             </label>
             <label className="task-create-field">
               <span className="task-create-label">Постановщик</span>

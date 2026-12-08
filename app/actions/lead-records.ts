@@ -4,7 +4,6 @@ import { and, asc, eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { leadContacts, leadTasks, leads, type ContactMethod } from "@/lib/db/schema"
 import { DRAFT_STATUS } from "@/lib/lead-details"
-import { taskPriorities } from "@/lib/task-priorities"
 
 export type SavedContact = {
   id: number
@@ -24,7 +23,6 @@ export type TaskInput = {
   description: string
   dueDate: string
   owner: string
-  priority: string
 }
 
 export type ContactInput = {
@@ -66,7 +64,6 @@ export async function createLeadTask(input: TaskInput) {
   const title = text(input.title, 200)
   if (!leadId) throw new Error("Некорректный лид")
   if (!title) throw new Error("Укажите название задачи")
-  const priority = (taskPriorities as readonly string[]).includes(input.priority) ? input.priority : "Средний"
 
   await assertLeadExists(leadId)
   const [task] = await db
@@ -77,7 +74,6 @@ export async function createLeadTask(input: TaskInput) {
       description: text(input.description, 2000),
       dueDate: text(input.dueDate, 32),
       owner: text(input.owner, 120),
-      priority,
     })
     .returning({ id: leadTasks.id })
   return { id: task.id }
@@ -99,7 +95,6 @@ export async function saveLeadTaskDraft(input: TaskInput & { id?: number }) {
     description: text(input.description, 2000),
     dueDate: text(input.dueDate, 32),
     owner: text(input.owner, 120),
-    priority: (taskPriorities as readonly string[]).includes(input.priority) ? input.priority : "Средний",
   }
   await assertLeadExists(leadId)
   if (input.id !== undefined) {
@@ -126,7 +121,6 @@ export async function publishLeadTaskDraft(id: number, input: TaskInput) {
       description: text(input.description, 2000),
       dueDate: text(input.dueDate, 32),
       owner: text(input.owner, 120),
-      priority: (taskPriorities as readonly string[]).includes(input.priority) ? input.priority : "Средний",
     })
     .where(and(eq(leadTasks.id, id), eq(leadTasks.leadId, leadId)))
     .returning({ id: leadTasks.id })

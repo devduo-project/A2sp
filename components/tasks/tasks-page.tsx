@@ -2,13 +2,14 @@
 
 import { useMemo, useRef, useState } from "react"
 import useSWR from "swr"
-import { ArrowDown, ArrowUp, ChevronDown, Plus, Repeat, RotateCcw, Search } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, Columns3, List, Plus, Repeat, RotateCcw, Search } from "lucide-react"
 import { toast } from "sonner"
 import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
-import { DeadlineFilter, ExecutorFilter, PriorityFilter } from "@/components/tasks/task-filters"
+import { DeadlineFilter, ExecutorFilter } from "@/components/tasks/task-filters"
+import { TasksBoard } from "@/components/tasks/tasks-board"
 import { TaskTitleCell, type TaskRowActions } from "@/components/tasks/task-title-cell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -33,8 +34,11 @@ import {
   type TaskFilters,
   type TaskRow,
 } from "@/lib/task-list"
+import { seedSubtasks, subtaskProgress, type Subtask } from "@/lib/task-subtasks"
 import { cn } from "@/lib/utils"
 import "@/components/tasks/tasks-page.css"
+
+type TasksView = "list" | "board"
 
 const contextLabel = (context: string) => taskContexts.find((item) => item.id === context)?.label ?? "Лиды"
 
@@ -122,6 +126,15 @@ export function TasksPage({
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [createdSort, setCreatedSort] = useState<"desc" | "asc">("desc")
   const copyCounter = useRef(0)
+  const [view, setView] = useState<TasksView>("list")
+  // Subtasks are prototype data shared by both views; only changed lists are stored, the rest is seeded per task key.
+  const [subtaskOverrides, setSubtaskOverrides] = useState<Record<string, Subtask[]>>({})
+  const getSubtasks = (key: string) => subtaskOverrides[key] ?? seedSubtasks(key)
+  const toggleSubtask = (key: string, subtaskId: string) =>
+    setSubtaskOverrides((current) => ({
+      ...current,
+      [key]: (current[key] ?? seedSubtasks(key)).map((item) => (item.id === subtaskId ? { ...item, done: !item.done } : item)),
+    }))
 
   const rows = useMemo<TaskRow[]>(() => {
     const regular = [...(items ?? []), ...copies].map(regularRow)
@@ -160,6 +173,7 @@ export function TasksPage({
       setStatusOverrides((current) => ({ ...current, [row.key]: COMPLETED_STATUS }))
       toast.success("Задача отмечена выполненной")
     },
+    onSetStatus: (row, status) => setLocalStatus(row.key, status),
     onRename: (row) => setEditingKey(row.key),
     onArchive: (row) => {
       setArchivedKeys((current) => [...current, row.key])
@@ -179,7 +193,6 @@ export function TasksPage({
         title: row.title,
         description: row.description,
         dueDate: row.dueDate,
-        priority: row.priority,
         createdAt: new Date().toISOString(),
         executor: row.executor,
         status: "Новая",
@@ -227,14 +240,17 @@ export function TasksPage({
       <div className="tasks-toolbar">
         <label className="tasks-search">
           <Search aria-hidden="true" />
-          <Input value={filters.query} onChange={(event) => update({ query: event.target.value })} placeholder="Поиск по названию, лиду, сделке, исполнителю" aria-label="Поиск задач" />
+          <Input value={filters.query} onChange={(event) => update({ query: event.target.value })} placeholder="Поиск по названию, описанию, лиду, сделке, исполнителю" aria-label="Поиск задач" />
         </label>
+        <div className="tasks-view-switch" role="group" aria-label="Режим отображения задач">
+          <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><List aria-hidden="true" />Список</button>
+          <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><Columns3 aria-hidden="true" />План</button>
+        </div>
         <div className="tasks-filters">
           <FilterSelect label="Моя роль в задаче" value={filters.participation} options={participationOptions} onChange={(value) => update({ participation: value as Participation })} />
           <FilterSelect label="Статус" value={filters.status} options={statusFilterOptions} onChange={(status) => update({ status })} />
           <FilterSelect label="Контекст" value={filters.context} options={contextFilterOptions} onChange={(context) => update({ context })} />
-          <PriorityFilter value={filters.priorities} onChange={(priorities) => update({ priorities })} />
-          <DeadlineFilter value={filters.deadline} onChange={(deadline) => update({ deadline })} />
+              <DeadlineFilter value={filters.deadline} onChange={(deadline) => update({ deadline })} />
           <ExecutorFilter value={filters.executors} onChange={(executors) => update({ executors })} />
           {hasFilters && <Button type="button" variant="ghost" onClick={() => setFilters(emptyTaskFilters)}><RotateCcw data-icon="inline-start" />Сбросить</Button>}
         </div>
@@ -242,8 +258,24 @@ export function TasksPage({
 
       <p className="tasks-count" aria-live="polite">{isLoading ? "Загрузка задач…" : `Показано: ${visible.length} из ${rows.length}`}</p>
 
+      {error && <div className="tasks-empty" role="alert"><p>Не удалось загрузить задачи</p><Button type="button" variant="outline" onClick={() => void mutate()}>Повторить</Button></div>}
+
+      {view === "board" && !error && (
+        <TasksBoard
+          rows={visible}
+          actions={rowActions}
+          editingKey={editingKey}
+          getSubtasks={getSubtasks}
+          onSaveTitle={saveTitle}
+          onCancelEdit={() => setEditingKey(null)}
+          onToggleSubtask={toggleSubtask}
+          onOpenEntity={openEntity}
+          onMove={(row, status) => setLocalStatus(row.key, status)}
+        />
+      )}
+
+      {view === "list" && (
       <div className="tasks-table-wrap" aria-label="Список задач">
-        {error && <div className="tasks-empty" role="alert"><p>Не удалось загрузить задачи</p><Button type="button" variant="outline" onClick={() => void mutate()}>Повторить</Button></div>}
         {visible.length > 0 && (
           <table className="tasks-table">
             <thead>
@@ -269,7 +301,7 @@ export function TasksPage({
               {visible.map((row) => (
                 <tr key={row.key} className={cn(isCompleted(row.status) && "is-done")}>
                   <td className="col-title">
-                    <TaskTitleCell row={row} editing={editingKey === row.key} actions={rowActions} onSaveTitle={saveTitle} onCancelEdit={() => setEditingKey(null)} />
+                    <TaskTitleCell row={row} editing={editingKey === row.key} subtasks={subtaskProgress(getSubtasks(row.key))} actions={rowActions} onSaveTitle={saveTitle} onCancelEdit={() => setEditingKey(null)} />
                   </td>
                   <td className="col-status"><span className="tasks-status" data-status={row.status}>{taskStatusLabel(row.status)}</span></td>
                   <td className="col-deadline"><DeadlineCell row={row} /></td>
@@ -294,6 +326,7 @@ export function TasksPage({
           </div>
         )}
       </div>
+      )}
 
       {createOpen && storageLead && (
         <TaskCreateDialog
