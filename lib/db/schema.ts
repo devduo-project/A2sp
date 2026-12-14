@@ -1,4 +1,4 @@
-import { integer, jsonb, numeric, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, jsonb, numeric, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core"
 import type { Lead } from "@/components/lead-card"
 
 export type LeadData = Omit<Lead, "id" | "stage">
@@ -46,5 +46,17 @@ export const leadContacts = pgTable("lead_contacts", {
   email: text("email").notNull().default(""),
   contactMethods: jsonb("contact_methods").$type<ContactMethod[]>().notNull().default([]),
   comment: text("comment").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+// One row is one period of a contact's relationship with a company. A row without ended_at is the active period;
+// ended periods stay forever so the company history of a contact is never overwritten.
+export const contactCompanyLinks = pgTable("contact_company_links", {
+  id: serial("id").primaryKey(),
+  contactKey: text("contact_key").notNull(),
+  companyName: text("company_name").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  isPrimary: boolean("is_primary").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 })

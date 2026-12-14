@@ -2,8 +2,13 @@ import type { Lead } from "@/components/lead-card"
 import type { SavedContact } from "@/app/actions/lead-records"
 import type { CompanyContactMethod, ContactMethod } from "@/lib/db/schema"
 import type { SavedCompany } from "@/app/actions/companies"
+import { contactKeyOf, relationsFor, type ContactLink, type ContactRelation } from "@/lib/contact-links"
 
 export type RegistryContact = {
+  relations?: ContactRelation[]
+  relationStatus?: "active" | "inactive"
+  relationStartedAt?: string
+  relationEndedAt?: string
   id: string
   name: string
   role: string
@@ -35,6 +40,7 @@ export type CompanyViewModel = {
   legalName: string
   contactMethods: CompanyContactMethod[]
   contacts: RegistryContact[]
+  inactiveContacts: RegistryContact[]
   leads: RegistryRecord[]
   deals: RegistryRecord[]
   createdAt?: string
@@ -47,9 +53,14 @@ export type CompanyViewModel = {
   isDemo: boolean
 }
 
+export type ContactCompanyRelation = ContactRelation & { companyId?: string }
+
 export type ContactViewModel = RegistryContact & {
+  key: string
   companyId: string
   companyName: string
+  status: "active" | "inactive" | "none"
+  history: ContactCompanyRelation[]
 }
 
 export type DemoCompany = {
@@ -104,6 +115,7 @@ export function buildCompanyViewModels(
   deals: ExistingDeal[],
   demoCompanies: DemoCompany[],
   savedCompanies: SavedCompany[] = [],
+  contactLinks: ContactLink[] = [],
 ): CompanyViewModel[] {
   const byName = new Map<string, CompanyViewModel>()
   const savedByName = new Map(savedCompanies.map((company) => [company.legalName.trim(), company]))
@@ -118,6 +130,7 @@ export function buildCompanyViewModels(
       legalName,
       contactMethods: saved.contactMethods,
       contacts: [],
+      inactiveContacts: [],
       leads: [],
       deals: [],
       createdAt: saved.createdAt,
@@ -141,6 +154,7 @@ export function buildCompanyViewModels(
       legalName: exactName,
       contactMethods: saved?.contactMethods ?? [],
       contacts: [],
+      inactiveContacts: [],
       leads: [],
       deals: [],
       isDemo: false,
@@ -249,6 +263,7 @@ export function buildCompanyViewModels(
       ...demo,
       contactMethods: [],
       contacts: [...demo.contacts],
+      inactiveContacts: [],
       leads: sortNewest([...demo.leads]),
       deals: sortNewest([...demo.deals]),
       isDemo: true,
@@ -257,15 +272,66 @@ export function buildCompanyViewModels(
     contactCount += demoRow.contacts.length
   }
 
-  return merged
+  return applyContactLinks(merged, contactLinks)
 }
 
-export function flattenCompanyContacts(companies: CompanyViewModel[]): ContactViewModel[] {
-  return companies.flatMap((company) => company.contacts.map((contact) => ({
-    ...contact,
-    companyId: company.id,
-    companyName: company.legalName,
-    createdAt: contact.createdAt ?? (company.isDemo ? company.createdAt : undefined),
-    createdBy: contact.createdBy ?? (company.isDemo ? company.createdBy : undefined),
-  })))
+// Moves every contact to the company where its relationship is active and records ended relationships as inactive contacts.
+export function applyContactLinks(sourceCompanies: CompanyViewModel[], links: ContactLink[]) {
+  const companies = sourceCompanies.map((company) => ({ ...company, contacts: [...company.contacts], inactiveContacts: [] as RegistryContact[] }))
+  const byName = new Map(companies.map((company) => [company.legalName, company]))
+  const placed = sourceCompanies.flatMap((company) => company.contacts.map((contact) => ({ contact, baseCompany: company.legalName })))
+  const seen = new Set<string>()
+  for (const company of companies) company.contacts = []
+
+  for (const { contact, baseCompany } of placed) {
+    const relations = relationsFor(contactKeyOf(contact), baseCompany, links)
+    for (const companyName of new Set(relations.map((relation) => relation.companyName))) {
+      const company = byName.get(companyName)
+      if (!company) continue
+      const seenKey = `${companyName}|${contactKeyOf(contact)}`
+      if (seen.has(seenKey)) continue
+      seen.add(seenKey)
+      const periods = relations.filter((relation) => relation.companyName === companyName)
+      const current = periods.find((relation) => relation.active)
+      const latest = current ?? periods[periods.length - 1]
+      const copy: RegistryContact = {
+        ...contact,
+        relations,
+        isPrimary: Boolean(current?.isPrimary),
+        relationStatus: current ? "active" : "inactive",
+        relationStartedAt: latest.startedAt,
+        relationEndedAt: current ? undefined : latest.endedAt,
+      }
+      if (current) company.contacts.push(copy)
+      else company.inactiveContacts.push(copy)
+    }
+  }
+  return companies
+}
+
+// One entry per person: the active company if there is one, otherwise the most recent ended company.
+export function buildContactDirectory(companies: CompanyViewModel[]): ContactViewModel[] {
+  const idByName = new Map(companies.map((company) => [company.legalName, company.id]))
+  const entries = new Map<string, ContactViewModel>()
+
+  const add = (company: CompanyViewModel, contact: RegistryContact) => {
+    const key = contactKeyOf(contact)
+    const active = contact.relationStatus !== "inactive"
+    const existing = entries.get(key)
+    if (existing && (existing.status === "active" || !active)) return
+    entries.set(key, {
+      ...contact,
+      key,
+      companyId: company.id,
+      companyName: company.legalName,
+      status: active ? "active" : "inactive",
+      history: (contact.relations ?? []).map((relation) => ({ ...relation, companyId: idByName.get(relation.companyName) })),
+      createdAt: contact.createdAt ?? (company.isDemo ? company.createdAt : undefined),
+      createdBy: contact.createdBy ?? (company.isDemo ? company.createdBy : undefined),
+    })
+  }
+
+  for (const company of companies) for (const contact of company.contacts) add(company, contact)
+  for (const company of companies) for (const contact of company.inactiveContacts) add(company, contact)
+  return [...entries.values()]
 }

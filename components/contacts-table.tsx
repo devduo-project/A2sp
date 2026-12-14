@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Lead } from "@/components/lead-card"
+import { ContactRelationBadge } from "@/components/contacts/relation-badge"
 import { leadStages } from "@/lib/lead-stages"
 import { cn } from "@/lib/utils"
 import { parseRegistryDate, type ContactViewModel } from "@/lib/company-registry-data"
@@ -39,7 +40,8 @@ export function ContactsTable({ contacts, leads, onContactSelect, onCompanySelec
       const haystack = `${contact.name} ${contact.companyName} ${contact.role} ${contact.phones.join(" ")} ${contact.emails.join(" ")} ${contact.telegram ?? ""} ${(contact.contactMethods ?? []).map((method) => `${method.provider ?? ""} ${method.value}`).join(" ")}`.toLocaleLowerCase("ru")
       const linkedLead = contact.leadId ? leadById.get(contact.leadId) : undefined
       return terms.every((term) => haystack.includes(term))
-        && (primaryFilter === "all" || (primaryFilter === "primary" ? contact.isPrimary : !contact.isPrimary))
+        && (primaryFilter === "all"
+          || (primaryFilter === "primary" ? contact.isPrimary : primaryFilter === "other" ? !contact.isPrimary : primaryFilter === "active" ? contact.status === "active" : contact.status !== "active"))
         && (selectedStages.length === 0 || Boolean(linkedLead && selectedStages.includes(linkedLead.stage)))
     }).sort((a, b) => {
       const left = sort.key === "name" ? a.name : sort.key === "company" ? a.companyName : a.createdBy ?? ""
@@ -73,7 +75,7 @@ export function ContactsTable({ contacts, leads, onContactSelect, onCompanySelec
         </label>
         <div className="registry-filters" aria-label="Фильтры контактов">
           <select className="registry-filter-select" aria-label="Фильтр по роли контакта" value={primaryFilter} onChange={(event) => setPrimaryFilter(event.target.value)}>
-            <option value="all">Все контакты</option><option value="primary">Основные контакты</option><option value="other">Остальные контакты</option>
+            <option value="all">Все контакты</option><option value="active">С актуальной компанией</option><option value="inactive">Без актуальной компании</option><option value="primary">Основные контакты</option><option value="other">Остальные контакты</option>
           </select>
           <Popover>
             <PopoverTrigger asChild>
@@ -130,9 +132,9 @@ export function ContactsTable({ contacts, leads, onContactSelect, onCompanySelec
               <th aria-sort={sort.key === "createdBy" ? sort.direction === "asc" ? "ascending" : "descending" : "none"}><button type="button" className={cn(sort.key === "createdBy" && "is-sorted")} onClick={() => toggleSort("createdBy")}>Кто создал<SortArrow column="createdBy" /></button></th>
             </tr></thead>
             <tbody>
-              {rows.map((contact) => <tr key={contact.id} tabIndex={0} aria-label={`Контакт ${contact.name}`} onClick={() => onContactSelect(contact)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onContactSelect(contact) } }}>
+              {rows.map((contact) => <tr key={contact.key} tabIndex={0} aria-label={`Контакт ${contact.name}`} onClick={() => onContactSelect(contact)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onContactSelect(contact) } }}>
                 <td className="table-primary"><div className="registry-person"><button type="button" className="registry-contact-name-button" onClick={(event) => { event.stopPropagation(); onContactSelect(contact) }}><strong>{contact.name}</strong></button>{contact.role && <span className="registry-contact-role">{contact.role}</span>}</div></td>
-                <td><button type="button" className="registry-company-link" onClick={(event) => { event.stopPropagation(); onCompanySelect(contact.companyId) }}>{contact.companyName}</button></td>
+                <td><div className="cr-company-cell"><button type="button" className="registry-company-link" onClick={(event) => { event.stopPropagation(); onCompanySelect(contact.companyId) }}>{contact.companyName}</button><ContactRelationBadge status={contact.status === "active" ? "active" : "inactive"} /></div></td>
                 <td>{contact.phones.length || contact.contactMethods?.some((method) => method.kind === "phone") ? <div className="registry-method-list">{contact.phones.map((phone) => <a key={phone} href={`tel:${phone.replace(/[^+\d]/g, "")}`} onClick={(event) => event.stopPropagation()}><Phone />{phone}</a>)}{(contact.contactMethods ?? []).filter((method) => method.kind === "phone").map((method) => <a key={method.id} href={`tel:${method.value.replace(/[^+\d]/g, "")}`} onClick={(event) => event.stopPropagation()}><Phone />{method.value}</a>)}</div> : "—"}</td>
                 <td>{contact.emails.length || contact.contactMethods?.some((method) => method.kind === "email") ? <div className="registry-method-list">{contact.emails.map((email) => <a key={email} href={`mailto:${email}`} onClick={(event) => event.stopPropagation()}><Mail />{email}</a>)}{(contact.contactMethods ?? []).filter((method) => method.kind === "email").map((method) => <a key={method.id} href={`mailto:${method.value}`} onClick={(event) => event.stopPropagation()}><Mail />{method.value}</a>)}</div> : "—"}</td>
                 <td>{contact.telegram || contact.contactMethods?.some((method) => method.kind === "messenger" && method.id !== "__telegram__") ? <div className="registry-method-list">{contact.telegram && <a href={contact.telegram.startsWith("http") ? contact.telegram : `https://t.me/${contact.telegram.replace(/^@/, "")}`} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}><span className="registry-messenger-category">Telegram:</span><span>{contact.telegram}</span></a>}{(contact.contactMethods ?? []).filter((method) => method.kind === "messenger" && method.id !== "__telegram__").map((method) => <span className="registry-messenger-item" key={method.id}><span className="registry-messenger-category">{method.provider}:</span><span>{method.value}</span></span>)}</div> : "—"}</td>

@@ -13,7 +13,10 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import type { Lead } from "@/components/lead-card"
-import type { CompanyViewModel, RegistryContact, RegistryRecord } from "@/lib/company-registry-data"
+import type { CompanyViewModel, ContactViewModel, RegistryContact, RegistryRecord } from "@/lib/company-registry-data"
+import { ContactRelationBadge } from "@/components/contacts/relation-badge"
+import { ContactRelationshipPanel } from "@/components/contacts/contact-relationship-panel"
+import type { ContactLinkActions } from "@/components/contacts/use-contact-link-actions"
 import { createLeadContact, updateLeadContact, type SavedContact } from "@/app/actions/lead-records"
 import type { CompanyContactMethod, ContactMethod } from "@/lib/db/schema"
 import { CompanyMethodsManager } from "@/components/company-methods-manager"
@@ -299,11 +302,17 @@ export function CompanyDetailsDialog({
 export function ContactDetailsDialog({
   contact,
   leads,
+  companies,
+  actions,
   open,
   onOpenChange,
   onLeadSelect,
+  onCompanyOpen,
 }: {
-  contact: (RegistryContact & { companyName: string }) | null
+  contact: ContactViewModel | null
+  companies: CompanyViewModel[]
+  actions: ContactLinkActions
+  onCompanyOpen?: (companyId: string) => void
   leads: Lead[]
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -317,7 +326,7 @@ export function ContactDetailsDialog({
         <DialogHeader>
           <p className="section-label">Контакт</p>
           <DialogTitle>{contact.name}</DialogTitle>
-          <DialogDescription>{contact.companyName}</DialogDescription>
+          <DialogDescription className="flex items-center gap-2"><ContactRelationBadge status={contact.status === "active" ? "active" : "inactive"} />{contact.companyName}</DialogDescription>
         </DialogHeader>
         <div className="registry-detail-fields">
           <div><span>Компания</span><strong>{contact.companyName}</strong></div>
@@ -328,6 +337,7 @@ export function ContactDetailsDialog({
           {(contact.contactMethods ?? []).filter((method) => method.id !== "__telegram__").map((method) => <div key={method.id}><span>{method.kind === "messenger" ? method.provider || "Мессенджер" : method.kind === "phone" ? "Дополнительный телефон" : "Дополнительный email"}</span><strong>{method.value}</strong></div>)}
           <div><span>Комментарий</span><strong>{contact.comment || "—"}</strong></div>
         </div>
+        <ContactRelationshipPanel contact={contact} companies={companies} actions={actions} onCompanyOpen={onCompanyOpen} />
         <section className="registry-contact-relations" aria-labelledby="contact-relations-heading">
           <h3 id="contact-relations-heading">Связи</h3>
           <div className="registry-relation-group">
