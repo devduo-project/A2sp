@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import type { Lead } from "@/components/lead-card"
 import { buildContactDirectory, type CompanyViewModel, type RegistryContact } from "@/lib/company-registry-data"
 import { contactKeyOf } from "@/lib/contact-links"
-import { ContactRelationBadge, relationPeriod } from "@/components/contacts/relation-badge"
+import { relationPeriod } from "@/components/contacts/relation-badge"
 import { ContactHistoryDialog } from "@/components/contacts/company-history-list"
 import { DisconnectContactDialog } from "@/components/contacts/disconnect-contact-dialog"
 import type { ContactLinkActions } from "@/components/contacts/use-contact-link-actions"
@@ -76,7 +76,6 @@ function ContactItem({
       <div className="cr-contact-main">
         <div className="ld-contact-name">
           <strong>{contact.name}</strong>
-          <ContactRelationBadge subject="contact" status={inactive ? "inactive" : "active"} />
           {!inactive && contact.isPrimary && <Badge variant="secondary">Основной контакт</Badge>}
         </div>
         {contact.role && <span className="ld-muted">{contact.role}</span>}
@@ -131,7 +130,7 @@ export function ContactsCard({ company, companies, actions, onAdd, onEdit }: Con
         </DropdownMenu>
       }
     >
-      <p className="ld-subtle">Контактные лица заказчика</p>
+      <p className="ld-subtle">Актуальные контактные лица заказчика</p>
       {company.contacts.length ? (
         <ul className="ld-contact-list">
           {company.contacts.map((contact) => (
