@@ -1,0 +1,45 @@
+.cr-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 650; line-height: 1.5; white-space: nowrap; }
+.cr-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.cr-badge-active { background: oklch(0.94 0.07 150); color: oklch(0.42 0.13 150); }
+.cr-badge-inactive { background: oklch(0.93 0.012 250); color: oklch(0.45 0.03 250); }
+
+.cr-company-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.cr-company-cell .cr-badge { padding: 0; background: transparent; font-size: 11px; }
+
+.cr-history { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cr-history-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: oklch(1 0 0 / 0.65); }
+.cr-history-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cr-history-company { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--primary); font-size: 14px; font-weight: 650; }
+.cr-history-company button { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cr-history-company button:hover { text-decoration: underline; }
+.cr-history-dates, .cr-history-leads { margin: 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.cr-empty { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+
+.cr-section { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.cr-section > h3 { margin: 0; color: var(--muted-foreground); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.cr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.cr-picker-search { position: relative; }
+.cr-picker-search svg { position: absolute; top: 50%; left: 10px; width: 16px; height: 16px; transform: translateY(-50%); color: var(--muted-foreground); pointer-events: none; }
+.cr-picker-search input { padding-left: 32px; }
+.cr-list { display: flex; flex-direction: column; gap: 8px; max-height: 340px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.cr-option { display: flex; width: 100%; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: oklch(1 0 0 / 0.65); color: var(--foreground); text-align: left; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.cr-option:hover:not(:disabled) { border-color: var(--accent); background: oklch(1 0 0 / 0.9); }
+.cr-option:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.cr-option:disabled { cursor: not-allowed; opacity: .6; }
+.cr-option strong { color: var(--primary); font-size: 14px; }
+.cr-option span { color: var(--muted-foreground); font-size: 12px; overflow-wrap: anywhere; }
+.cr-confirm { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: oklch(0.97 0.02 250 / 0.8); font-size: 13px; line-height: 1.5; }
+.cr-confirm p { margin: 0; }
+
+.ld-contact-list li.cr-contact-item { align-items: flex-start; }
+.cr-contact-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.cr-contact-main .ld-contact-name strong { overflow-wrap: anywhere; }
+.cr-contact-tools { display: flex; flex: none; align-items: center; gap: 2px; }
+.cr-contact-open { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cr-contact-open:hover { text-decoration: underline; }
+.cr-inactive-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: oklch(0.94 0.02 250 / 0.8); color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.cr-inactive-toggle svg { width: 16px; height: 16px; transition: transform .15s ease; }
+.cr-inactive-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.ld-contact-list li.cr-contact-inactive { background: oklch(0.97 0.008 250 / 0.7); }
+.ld-contact-list li.cr-contact-inactive .ld-contact-name strong { color: var(--foreground); font-weight: 600; }

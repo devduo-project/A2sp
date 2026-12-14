@@ -18,7 +18,9 @@ import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { QualificationTaskDialog } from "@/components/lead-detail/qualification-task-dialog"
 import type { QualificationResult, QualificationTask, RelatedTask } from "@/lib/qualification-task"
 import { useLeadSave, type SaveLead } from "@/components/lead-detail/use-lead-save"
-import { buildCompanyViewModels, type CompanyViewModel, type RegistryContact } from "@/lib/company-registry-data"
+import { applyContactLinks, buildCompanyViewModels, type CompanyViewModel, type RegistryContact } from "@/lib/company-registry-data"
+import { useContactLinks } from "@/components/contacts/use-contact-links"
+import type { ContactLink } from "@/lib/contact-links"
 import type { CompanyContactMethod } from "@/lib/db/schema"
 import { cn } from "@/lib/utils"
 import "@/components/lead-detail/lead-detail.css"
@@ -41,6 +43,7 @@ function Overview({
   savedCompanies,
   save,
   onSavedContact,
+  initialContactLinks,
 }: {
   lead: Lead
   leads: Lead[]
@@ -48,15 +51,28 @@ function Overview({
   savedCompanies: SavedCompany[]
   save: SaveLead
   onSavedContact?: (contact: SavedContact) => void
+  initialContactLinks?: ContactLink[]
 }) {
+  const name = lead.company.trim()
+  const allCompanies = useMemo(
+    () => buildCompanyViewModels(leads, savedContacts, [], [], savedCompanies),
+    [leads, savedContacts, savedCompanies],
+  )
   const initialCompany = useMemo<CompanyViewModel>(() => {
-    const name = lead.company.trim()
-    const found = buildCompanyViewModels(leads, savedContacts, [], [], savedCompanies).find((company) => company.legalName === name)
-    return found ?? { id: `source-company-${encodeURIComponent(name)}`, legalName: name, contactMethods: [], contacts: [], leads: [], deals: [], isDemo: false }
+    const found = allCompanies.find((item) => item.legalName === name)
+    return found ?? { id: `source-company-${encodeURIComponent(name)}`, legalName: name, contactMethods: [], contacts: [], inactiveContacts: [], leads: [], deals: [], isDemo: false }
     // The company is rebuilt only when the lead's company changes; later edits live in local state below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead.company])
-  const [company, setCompany] = useState(initialCompany)
+  const [localCompany, setCompany] = useState(initialCompany)
+  const { links, actions } = useContactLinks(initialContactLinks)
+  const linkedCompanies = useMemo(() => {
+    const base = allCompanies.some((item) => item.legalName === name)
+      ? allCompanies.map((item) => item.legalName === name ? localCompany : item)
+      : [...allCompanies, localCompany]
+    return applyContactLinks(base, links)
+  }, [allCompanies, localCompany, links, name])
+  const company = linkedCompanies.find((item) => item.legalName === name) ?? localCompany
   const [requisitesOpen, setRequisitesOpen] = useState(false)
   const [contactsMode, setContactsMode] = useState<ContactsMode>(null)
 
@@ -75,7 +91,13 @@ function Overview({
     <div className="ld-overview">
       <div className="ld-row ld-row-2">
         <CustomerCard lead={lead} company={company} onRequisites={() => setRequisitesOpen(true)} onOrganizationContacts={() => setContactsMode("edit")} />
-        <ContactsCard company={company} onAdd={() => setContactsMode("add")} onEdit={() => setContactsMode("edit")} />
+        <ContactsCard
+          company={company}
+          companies={linkedCompanies}
+          actions={actions}
+          onAdd={() => setContactsMode("add")}
+          onEdit={() => setContactsMode("edit")}
+        />
       </div>
       <div className="ld-row ld-row-3">
         <ServiceCard lead={lead} save={save} />
@@ -115,7 +137,9 @@ export function LeadDetailPage({
   onSystemTaskComplete,
   relatedTasks = [],
   openSystemTaskOnMount = false,
+  initialContactLinks,
 }: {
+  initialContactLinks?: ContactLink[]
   lead: Lead
   leads: Lead[]
   stages: ComponentProps<typeof LeadDetailHeader>["stages"]
@@ -164,7 +188,7 @@ export function LeadDetailPage({
         </div>
       </nav>
       <div id="ld-panel" role="tabpanel" aria-labelledby={`ld-tab-${tab}`} className="ld-panel">
-        {tab === "info" && <Overview key={lead.company} lead={lead} leads={leads} savedContacts={savedContacts} savedCompanies={savedCompanies} save={save} onSavedContact={onSavedContact} />}
+        {tab === "info" && <Overview key={lead.company} lead={lead} leads={leads} savedContacts={savedContacts} savedCompanies={savedCompanies} save={save} onSavedContact={onSavedContact} initialContactLinks={initialContactLinks} />}
         {tab === "tasks" && <TasksTab lead={lead} tasks={taskList} loading={isLoading} failed={Boolean(error)} save={save} focusId={focusTask} onCreate={() => setTaskDialog({})} onOpenDraft={(draft) => setTaskDialog({ draft })} onOpenCommunication={openCommunication} systemTask={systemTask} relatedTasks={relatedTasks} onOpenSystemTask={() => setQualificationOpen(true)} />}
         {tab === "communications" && <CommunicationsTab communications={details.communications ?? []} tasks={taskList} contactNames={contactNames} save={save} focusId={focusCommunication} onCreateTask={(communicationId) => setTaskDialog({ communicationId })} onOpenTask={openTask} />}
         {tab === "kp" && <KpVersionsTab versions={details.kpVersions ?? []} save={save} />}

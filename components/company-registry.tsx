@@ -8,7 +8,9 @@ import type { SavedContact } from "@/app/actions/lead-records"
 import { CompaniesTable } from "@/components/companies-table"
 import { ContactsTable } from "@/components/contacts-table"
 import { CompanyDetailsDialog, ContactDetailsDialog } from "@/components/company-registry-dialogs"
-import { buildCompanyViewModels, flattenCompanyContacts, type ExistingDeal } from "@/lib/company-registry-data"
+import { useContactLinks } from "@/components/contacts/use-contact-links"
+import { applyContactLinks, buildCompanyViewModels, buildContactDirectory, type ExistingDeal } from "@/lib/company-registry-data"
+import type { ContactLink } from "@/lib/contact-links"
 import { demoCompanies } from "@/lib/company-registry-demo"
 import type { CompanyContactMethod } from "@/lib/db/schema"
 
@@ -23,7 +25,9 @@ export function CompanyRegistry({
   onLeadSelect,
   onDealSelect,
   onSavedContact,
+  initialContactLinks,
 }: {
+  initialContactLinks?: ContactLink[]
   view: RegistryView
   leads: Lead[]
   savedContacts: SavedContact[]
@@ -33,12 +37,14 @@ export function CompanyRegistry({
   onDealSelect: (dealId: string) => boolean
   onSavedContact?: (contact: SavedContact) => void
 }) {
-  const [companies, setCompanies] = useState(() => buildCompanyViewModels(leads, savedContacts, deals, demoCompanies, savedCompanies))
+  const [baseCompanies, setCompanies] = useState(() => buildCompanyViewModels(leads, savedContacts, deals, demoCompanies, savedCompanies))
+  const { links, actions } = useContactLinks(initialContactLinks)
+  const companies = useMemo(() => applyContactLinks(baseCompanies, links), [baseCompanies, links])
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
-  const [selectedContactId, setSelectedContactId] = useState<string | null>(null)
+  const [selectedContactKey, setSelectedContactKey] = useState<string | null>(null)
   const selectedCompany = companies.find((company) => company.id === selectedCompanyId) ?? null
-  const contacts = useMemo(() => flattenCompanyContacts(companies), [companies])
-  const selectedContact = contacts.find((contact) => contact.id === selectedContactId) ?? null
+  const contacts = useMemo(() => buildContactDirectory(companies), [companies])
+  const selectedContact = contacts.find((contact) => contact.key === selectedContactKey) ?? null
 
   const updateCompanyContacts = (companyId: string, nextContacts: typeof companies[number]["contacts"]) => {
     setCompanies((current) => current.map((company) => company.id === companyId ? { ...company, contacts: nextContacts } : company))
@@ -76,12 +82,21 @@ export function CompanyRegistry({
         <ContactsTable
           contacts={contacts}
           leads={leads}
-          onContactSelect={(contact) => setSelectedContactId(contact.id)}
+          onContactSelect={(contact) => setSelectedContactKey(contact.key)}
           onCompanySelect={(companyId) => setSelectedCompanyId(companyId)}
         />
       )}
       <CompanyDetailsDialog company={selectedCompany} open={Boolean(selectedCompany)} onOpenChange={(open) => { if (!open) setSelectedCompanyId(null) }} />
-      <ContactDetailsDialog contact={selectedContact} leads={leads} onLeadSelect={onLeadSelect} open={Boolean(selectedContact)} onOpenChange={(open) => { if (!open) setSelectedContactId(null) }} />
+      <ContactDetailsDialog
+        contact={selectedContact}
+        companies={companies}
+        actions={actions}
+        leads={leads}
+        onLeadSelect={onLeadSelect}
+        onCompanyOpen={(companyId) => { setSelectedContactKey(null); setSelectedCompanyId(companyId) }}
+        open={Boolean(selectedContact)}
+        onOpenChange={(open) => { if (!open) setSelectedContactKey(null) }}
+      />
     </>
   )
 }
