@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { assignEmployee, createEmployeeWithAssignment, savePosition } from "@/app/actions/org-structure"
+import { assignEmployee, createEmployeeWithAssignment, savePosition, setLeadershipEmployee } from "@/app/actions/org-structure"
 import { Field, Footer, Shell, type RunAction } from "@/components/org/org-dialogs"
-import { positionVacancies, unitCode, type OrgIndex } from "@/lib/org/stats"
+import { leadershipPosition, positionVacancies, unitCode, type OrgIndex } from "@/lib/org/stats"
 import type { OrgPermission, OrgPosition, OrgSnapshot, OrgUnit } from "@/lib/org/types"
 
 type Option = { value: string; label: string; hint?: string; search?: string }
@@ -201,6 +201,72 @@ export function EmployeeAssignDialog({ snapshot, index, permissions, run, onClos
           <Input type="date" value={startedAt} max={snapshot.today} onChange={(event) => setStartedAt(event.target.value)} required />
         </Field>
         <Footer busy={busy} onClose={onClose} submitLabel={mode === "new" ? "Добавить" : "Назначить"} disabled={!ready} />
+      </form>
+    </Shell>
+  )
+}
+
+type KeyEmployeeProps = {
+  unit: OrgUnit
+  snapshot: OrgSnapshot
+  index: OrgIndex
+  run: RunAction
+  onClose: () => void
+}
+
+// Leadership nodes hold exactly one key employee: picking someone replaces the current holder.
+export function KeyEmployeeDialog({ unit, snapshot, index, run, onClose }: KeyEmployeeProps) {
+  const ids = useId()
+  const [mode, setMode] = useState<"existing" | "new">("existing")
+  const [employeeId, setEmployeeId] = useState("")
+  const [fullName, setFullName] = useState("")
+  const [startedAt, setStartedAt] = useState(snapshot.today)
+  const [busy, setBusy] = useState(false)
+
+  const position = leadershipPosition(index, unit)
+  const current = position ? (index.activeByPosition.get(position.id) ?? [])[0] : undefined
+  const currentEmployee = current ? index.employeeById.get(current.employeeId) : undefined
+  const options = useMemo(() => employeeChoiceOptions(snapshot, index, new Set(current ? [current.employeeId] : [])), [snapshot, index, current?.employeeId])
+
+  const normalized = normalizeName(fullName)
+  const duplicate = mode === "new" && normalized !== "" && snapshot.employees.some((employee) => employee.fullName.toLowerCase() === normalized.toLowerCase())
+  const tooShort = mode === "new" && normalized !== "" && normalized.split(" ").length < 2
+  const ready = Boolean(startedAt) && (mode === "new" ? normalized !== "" && !duplicate && !tooShort : employeeId !== "")
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    const ok = await run(
+      setLeadershipEmployee(mode === "new" ? { unitId: unit.id, newEmployeeName: normalized, startedAt } : { unitId: unit.id, employeeId: Number(employeeId), startedAt }),
+      current ? "Ключевой сотрудник заменён" : "Ключевой сотрудник назначен",
+    )
+    setBusy(false)
+    if (ok) onClose()
+  }
+
+  return (
+    <Shell title={current ? "Замена ключевого сотрудника" : "Назначение ключевого сотрудника"} description={unit.name} onClose={onClose}>
+      <form className="org-form" onSubmit={submit}>
+        {currentEmployee ? <p className="org-note">Сейчас: {currentEmployee.fullName}. Предыдущее назначение будет закрыто и сохранится в истории.</p> : null}
+        <div className="org-segmented" role="tablist" aria-label="Способ выбора сотрудника">
+          <button type="button" role="tab" aria-selected={mode === "existing"} className={mode === "existing" ? "is-active" : ""} onClick={() => setMode("existing")}>Из справочника</button>
+          <button type="button" role="tab" aria-selected={mode === "new"} className={mode === "new" ? "is-active" : ""} onClick={() => setMode("new")}>Новый сотрудник</button>
+        </div>
+        {mode === "existing" ? (
+          <FieldBox id={`${ids}-employee`} label="Сотрудник">
+            <Combobox labelledBy={`${ids}-employee`} options={options} value={employeeId} onChange={setEmployeeId} placeholder="Выберите сотрудника" searchPlaceholder="Поиск по ФИО" emptyText="Сотрудники не найдены" />
+          </FieldBox>
+        ) : (
+          <Field label="ФИО сотрудника" hint="Фамилия, имя и отчество через пробел">
+            <Input value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={200} autoFocus />
+          </Field>
+        )}
+        {duplicate ? <p className="org-note org-note-warn">Сотрудник с таким ФИО уже есть. Выберите его из справочника.</p> : null}
+        {tooShort ? <p className="org-note org-note-warn">Укажите как минимум фамилию и имя.</p> : null}
+        <Field label="Дата назначения">
+          <Input type="date" value={startedAt} max={snapshot.today} onChange={(event) => setStartedAt(event.target.value)} required />
+        </Field>
+        <Footer busy={busy} onClose={onClose} submitLabel={current ? "Заменить" : "Назначить"} disabled={!ready} />
       </form>
     </Shell>
   )

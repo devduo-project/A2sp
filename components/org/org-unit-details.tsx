@@ -5,8 +5,9 @@ import { Archive, ChevronDown, History, Pencil, Plus, Repeat2, Star, UserMinus, 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { TypeIcon } from "@/components/org/org-tree"
-import { formatDate, isSubstitutionLive, positionVacancies, substitutionStatus, unitPath, unitStats, type OrgIndex, type UnitStats } from "@/lib/org/stats"
+import { formatDate, isSubstitutionLive, leadershipPosition, positionVacancies, substitutionStatus, unitPath, unitStats, type OrgIndex, type UnitStats } from "@/lib/org/stats"
 import {
+  isLeadershipType,
   substitutionStatusLabels,
   unitTypeLabel,
   type OrgPermission,
@@ -21,6 +22,7 @@ export type OrgDialog =
   | { kind: "position"; unit: OrgUnit; position?: OrgPosition }
   | { kind: "employee"; unitId?: number; positionId?: number }
   | { kind: "assign"; unitId?: number; positionId?: number }
+  | { kind: "keyEmployee"; unit: OrgUnit }
   | { kind: "substitution"; unit: OrgUnit; substitution?: OrgSubstitution; positionId?: number }
   | { kind: "employeeCard"; employeeId: number }
   | { kind: "history"; unit: OrgUnit | null }
@@ -107,6 +109,9 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
   const head = unit.headEmployeeId !== null ? index.employeeById.get(unit.headEmployeeId) : undefined
   const children = index.childrenByUnit.get(unit.id) ?? []
   const positions = index.positionsByUnit.get(unit.id) ?? []
+  const leadership = isLeadershipType(unit.type)
+  const leaderPosition = leadership ? leadershipPosition(index, unit) : undefined
+  const leaderHolder = leaderPosition ? (index.activeByPosition.get(leaderPosition.id) ?? [])[0] : undefined
 
   const employeeButton = (employeeId: number) => {
     const employee = index.employeeById.get(employeeId)
@@ -192,6 +197,7 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
           <div className="org-title">
             <TypeIcon type={unit.type} className={cn("org-title-icon", `type-${unit.type}`)} />
             <h2>{unit.number ? `${unit.number}. ` : ""}{unit.name}</h2>
+            {leadership ? <span className="org-leader-badge">Руководящая позиция</span> : null}
           </div>
           <div className="org-title-actions">
             {permissions.includes("history") ? (
@@ -228,6 +234,43 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
         </dl>
       </Block>
 
+      {leadership ? (
+        <Block
+          title="Ключевой сотрудник"
+          action={can("assignments") && leaderPosition ? <Button size="sm" variant="outline" onClick={() => onOpen({ kind: "keyEmployee", unit })}><UserPlus data-icon="inline-start" /> {leaderHolder ? "Заменить" : "Назначить"}</Button> : null}
+        >
+          {leaderPosition ? (() => {
+            const activeSub = unitSubstitutions.find(({ item, status }) => item.positionId === leaderPosition.id && status === "active")
+            return (
+              <div className={cn("org-position org-leader-position", focusPositionId === leaderPosition.id && "is-focused")}>
+                <div className="org-position-main">
+                  <div className="org-position-title">
+                    <strong>{leaderPosition.name}</strong>
+                    <StatusPill assigned={Boolean(leaderHolder)} />
+                    <span className="org-capacity">{leaderHolder ? "1/1" : "0/1"}</span>
+                    {activeSub ? <span className="org-sub-chip"><Repeat2 aria-hidden /> Замещение</span> : null}
+                  </div>
+                  <p className="org-leader-person">
+                    {leaderHolder ? (
+                      <>
+                        {employeeButton(leaderHolder.employeeId)}
+                        <span className="org-muted org-small">с {formatDate(leaderHolder.startedAt)}</span>
+                      </>
+                    ) : <span className="org-muted">Сотрудник не назначен</span>}
+                  </p>
+                  {activeSub ? <p className="org-sub-line">Исполняет обязанности: {employeeButton(activeSub.item.substituteEmployeeId)} до {formatDate(activeSub.item.endDate)}</p> : null}
+                </div>
+                {can("substitutions") && leaderHolder ? (
+                  <div className="org-row-actions">
+                    <Button size="sm" variant="ghost" onClick={() => onOpen({ kind: "substitution", unit, positionId: leaderPosition.id })}><Repeat2 data-icon="inline-start" /> Замещение</Button>
+                  </div>
+                ) : null}
+              </div>
+            )
+          })() : <p className="org-muted">Руководящая позиция будет создана автоматически</p>}
+        </Block>
+      ) : (
+      <>
       <Block title="Ключевые сотрудники" count={keyEmployees.length} action={addEmployeeButton()}>
         {keyEmployees.length ? (
           <ul className="org-people">
@@ -308,6 +351,8 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
           </ul>
         ) : <p className="org-muted">Должности не внесены. Данные появятся после заполнения утверждённой схемой.</p>}
       </Block>
+      </>
+      )}
 
       <Block
         title="Вложенные подразделения"
@@ -325,7 +370,7 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
                     <span className="org-child-name">{child.number ? `${child.number}. ` : ""}{child.name}</span>
                     <span className="org-muted org-small">{unitTypeLabel(child.type)} · {childStats.totalEmployees} сотр.{childStats.totalVacancies ? ` · вакантно ${childStats.totalVacancies}` : ""}</span>
                   </button>
-                  {(index.positionsByUnit.get(child.id) ?? []).length ? addEmployeeButton({ unitId: child.id }, true) : null}
+                  {!isLeadershipType(child.type) && (index.positionsByUnit.get(child.id) ?? []).length ? addEmployeeButton({ unitId: child.id }, true) : null}
                 </li>
               )
             })}

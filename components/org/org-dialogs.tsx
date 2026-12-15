@@ -29,6 +29,7 @@ import {
   type OrgSnapshot,
   type OrgSubstitution,
   type OrgUnit,
+  isLeadershipType,
 } from "@/lib/org/types"
 
 export type RunAction = (action: Promise<OrgResult>, success?: string) => Promise<boolean>
@@ -155,15 +156,19 @@ export function UnitDialog({ mode, unit, parentId, snapshot, index, permissions,
             </Select>
           </Field>
         ) : null}
-        <Field label="Руководитель">
-          <Select value={head} onValueChange={setHead} disabled={!permissions.includes("heads")}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>Не назначен</SelectItem>
-              {employeeOptions(snapshot).map((employee) => <SelectItem key={employee.id} value={String(employee.id)}>{employee.fullName}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </Field>
+        {isLeadershipType(type) ? (
+          <p className="org-note">Это руководящая позиция: ключевой сотрудник назначается в карточке единицы, отдельная должность создаётся автоматически.</p>
+        ) : (
+          <Field label="Руководитель">
+            <Select value={head} onValueChange={setHead} disabled={!permissions.includes("heads")}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Не назначен</SelectItem>
+                {employeeOptions(snapshot).map((employee) => <SelectItem key={employee.id} value={String(employee.id)}>{employee.fullName}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
         <Field label="ЦКП" hint="Только утверждённая формулировка. Система не заполняет это поле сама.">
           <Textarea value={ckp} onChange={(event) => setCkp(event.target.value)} rows={4} maxLength={4000} disabled={!permissions.includes("ckp")} />
         </Field>
