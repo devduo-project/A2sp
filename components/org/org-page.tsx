@@ -2,24 +2,23 @@
 
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ChevronsDownUp, ChevronsUpDown, History, Pencil, UserPlus } from "lucide-react"
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { archivePosition, archiveUnit, cancelSubstitution, endSubstitution, setEmployeeKey, unassignEmployee } from "@/app/actions/org-structure"
 import { OrgTree } from "@/components/org/org-tree"
 import { OrgUnitDetails, type OrgDialog } from "@/components/org/org-unit-details"
+import { EmployeeAssignDialog, PositionDialog } from "@/components/org/org-employee-dialogs"
+import { EmployeeDirectory, EmployeePlaceholder } from "@/components/org/org-employee-directory"
 import {
-  AssignDialog,
   ConfirmDialog,
   EmployeeCardStub,
-  EmployeeDialog,
   HistoryDialog,
-  PositionDialog,
   SubstitutionDialog,
   UnitDialog,
   type ConfirmState,
   type RunAction,
 } from "@/components/org/org-dialogs"
-import { buildIndex } from "@/lib/org/stats"
+import { buildDirectory, buildIndex } from "@/lib/org/stats"
 import type { OrgAccess, OrgResult, OrgSnapshot } from "@/lib/org/types"
 import "@/components/org/org-page.css"
 
@@ -31,7 +30,8 @@ export function OrgPage({ initial }: Props) {
   const index = useMemo(() => (snapshot ? buildIndex(snapshot) : null), [snapshot])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [focusPositionId, setFocusPositionId] = useState<number | null>(null)
-  const [editMode, setEditMode] = useState(false)
+  const [directoryOpen, setDirectoryOpen] = useState(false)
+  const [employeeId, setEmployeeId] = useState<number | null>(null)
   const [dialog, setDialog] = useState<OrgDialog | null>(null)
   const [expanded, setExpanded] = useState<Set<number>>(() => {
     const roots = initial?.snapshot.units.filter((unit) => unit.parentId === null).map((unit) => unit.id) ?? []
@@ -62,7 +62,7 @@ export function OrgPage({ initial }: Props) {
   const roots = index.childrenByUnit.get(null) ?? []
   const effectiveSelected = selectedId !== null && index.unitById.has(selectedId) ? selectedId : roots[0]?.id ?? null
   const unit = effectiveSelected !== null ? index.unitById.get(effectiveSelected) : undefined
-  const canEdit = access.permissions.some((permission) => permission !== "history")
+  const directory = buildDirectory(index)
 
   const toggle = (id: number) =>
     setExpanded((current) => {
@@ -72,6 +72,7 @@ export function OrgPage({ initial }: Props) {
     })
 
   const revealAndSelect = (id: number) => {
+    setEmployeeId(null)
     setSelectedId(id)
     setFocusPositionId(null)
     setExpanded((current) => {
@@ -121,16 +122,26 @@ export function OrgPage({ initial }: Props) {
             index={index}
             snapshot={snapshot}
             expanded={expanded}
-            selectedUnitId={effectiveSelected}
+            selectedUnitId={employeeId === null ? effectiveSelected : null}
             selectedPositionId={focusPositionId}
             onToggle={toggle}
             onSelectUnit={revealAndSelect}
             onSelectPosition={(unitId, positionId) => {
+              setEmployeeId(null)
               setSelectedId(unitId)
               setFocusPositionId(positionId)
             }}
           />
         </div>
+        <EmployeeDirectory
+          entries={directory}
+          open={directoryOpen}
+          selectedId={employeeId}
+          canCreate={access.permissions.includes("assignments")}
+          onToggle={() => setDirectoryOpen((value) => !value)}
+          onSelect={setEmployeeId}
+          onCreate={() => setDialog({ kind: "employee" })}
+        />
         <div className="org-legend" aria-hidden>
           <span><i className="org-dot is-assigned" /> Сотрудник назначен</span>
           <span><i className="org-dot is-vacant" /> Не назначен</span>
@@ -138,25 +149,14 @@ export function OrgPage({ initial }: Props) {
       </aside>
 
       <section className="org-detail-pane" aria-label="Информация о подразделении">
-        <div className="org-toolbar">
-          <p className="org-toolbar-mode">{editMode ? "Режим редактирования" : "Просмотр"}</p>
-          <div className="org-title-actions">
-            {editMode && access.permissions.includes("assignments") ? <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "employee" })}><UserPlus data-icon="inline-start" /> Сотрудник</Button> : null}
-            {access.permissions.includes("history") ? <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "history", unit: null })}><History data-icon="inline-start" /> Вся история</Button> : null}
-            {canEdit ? (
-              <Button size="sm" variant={editMode ? "default" : "outline"} onClick={() => setEditMode((value) => !value)}>
-                <Pencil data-icon="inline-start" /> {editMode ? "Готово" : "Редактировать"}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-        {unit ? (
+        {employeeId !== null ? (
+          <EmployeePlaceholder />
+        ) : unit ? (
           <OrgUnitDetails
             snapshot={snapshot}
             index={index}
             unit={unit}
             focusPositionId={focusPositionId}
-            editMode={editMode}
             permissions={access.permissions}
             onSelectUnit={revealAndSelect}
             onOpen={setDialog}
@@ -168,9 +168,9 @@ export function OrgPage({ initial }: Props) {
       </section>
 
       {dialog?.kind === "unit" ? <UnitDialog key={dialog.unit?.id ?? `new-${dialog.parentId}`} mode={dialog.mode} unit={dialog.unit} parentId={dialog.parentId} {...shared} /> : null}
-      {dialog?.kind === "position" ? <PositionDialog unit={dialog.unit} position={dialog.position} run={run} onClose={close} /> : null}
-      {dialog?.kind === "employee" ? <EmployeeDialog permissions={access.permissions} run={run} onClose={close} /> : null}
-      {dialog?.kind === "assign" ? <AssignDialog position={dialog.position} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
+      {dialog?.kind === "position" ? <PositionDialog key={dialog.position?.id ?? `new-${dialog.unit.id}`} unit={dialog.unit} position={dialog.position} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
+      {dialog?.kind === "employee" ? <EmployeeAssignDialog newOnly unitId={dialog.unitId} positionId={dialog.positionId} {...shared} /> : null}
+      {dialog?.kind === "assign" ? <EmployeeAssignDialog unitId={dialog.unitId} positionId={dialog.positionId} {...shared} /> : null}
       {dialog?.kind === "substitution" ? <SubstitutionDialog unit={dialog.unit} substitution={dialog.substitution} initialPositionId={dialog.positionId} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
       {dialog?.kind === "employeeCard" ? <EmployeeCardStub employeeId={dialog.employeeId} snapshot={snapshot} index={index} onClose={close} /> : null}
       {dialog?.kind === "history" ? <HistoryDialog unit={dialog.unit} onClose={close} /> : null}

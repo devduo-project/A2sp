@@ -189,3 +189,44 @@ export function isIsoDate(value: unknown): value is string {
   const date = new Date(`${value}T00:00:00Z`)
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
+
+// Department code shown next to an employee: the nearest department above the unit, otherwise the nearest numbered unit.
+export function unitCode(index: OrgIndex, unitId: number): string | null {
+  const path = unitPath(index, unitId).reverse()
+  const department = path.find((unit) => unit.type === "department" && unit.number)
+  const numbered = department ?? path.find((unit) => unit.number)
+  return numbered ? `DP${numbered.number}` : null
+}
+
+export type DirectoryEntry = {
+  employee: OrgSnapshot["employees"][number]
+  codes: string[]
+  positions: string[]
+  unitIds: number[]
+}
+
+const surnameOf = (fullName: string) => fullName.trim().split(/\s+/)[0] ?? ""
+
+export function buildDirectory(index: OrgIndex): DirectoryEntry[] {
+  const entries: DirectoryEntry[] = []
+  for (const employee of index.employeeById.values()) {
+    if (employee.status !== "active") continue
+    const codes: string[] = []
+    const positions: string[] = []
+    const unitIds: number[] = []
+    for (const assignment of index.activeByEmployee.get(employee.id) ?? []) {
+      const position = index.positionById.get(assignment.positionId)
+      if (!position) continue
+      const code = unitCode(index, position.unitId)
+      if (code && !codes.includes(code)) codes.push(code)
+      if (!positions.includes(position.name)) positions.push(position.name)
+      unitIds.push(position.unitId)
+    }
+    entries.push({ employee, codes, positions, unitIds })
+  }
+  return entries.sort(
+    (a, b) =>
+      surnameOf(a.employee.fullName).localeCompare(surnameOf(b.employee.fullName), "ru") ||
+      a.employee.fullName.localeCompare(b.employee.fullName, "ru"),
+  )
+}

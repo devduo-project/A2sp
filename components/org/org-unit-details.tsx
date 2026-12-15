@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
-import { Archive, History, Pencil, Plus, Repeat2, Star, UserMinus, UserPlus } from "lucide-react"
+import { useId, useState, type ReactNode } from "react"
+import { Archive, ChevronDown, History, Pencil, Plus, Repeat2, Star, UserMinus, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { TypeIcon } from "@/components/org/org-tree"
-import { formatDate, isSubstitutionLive, positionVacancies, substitutionStatus, unitPath, unitStats, type OrgIndex } from "@/lib/org/stats"
+import { formatDate, isSubstitutionLive, positionVacancies, substitutionStatus, unitPath, unitStats, type OrgIndex, type UnitStats } from "@/lib/org/stats"
 import {
   substitutionStatusLabels,
   unitTypeLabel,
@@ -19,8 +19,8 @@ import {
 export type OrgDialog =
   | { kind: "unit"; mode: "create" | "edit"; unit?: OrgUnit; parentId?: number }
   | { kind: "position"; unit: OrgUnit; position?: OrgPosition }
-  | { kind: "employee" }
-  | { kind: "assign"; position: OrgPosition }
+  | { kind: "employee"; unitId?: number; positionId?: number }
+  | { kind: "assign"; unitId?: number; positionId?: number }
   | { kind: "substitution"; unit: OrgUnit; substitution?: OrgSubstitution; positionId?: number }
   | { kind: "employeeCard"; employeeId: number }
   | { kind: "history"; unit: OrgUnit | null }
@@ -35,7 +35,6 @@ type Props = {
   index: OrgIndex
   unit: OrgUnit
   focusPositionId: number | null
-  editMode: boolean
   permissions: OrgPermission[]
   onSelectUnit: (unitId: number) => void
   onOpen: (dialog: OrgDialog) => void
@@ -64,13 +63,44 @@ function Stat({ label, value, sub }: { label: string; value: number | string; su
   )
 }
 
+function StatsPanel({ stats }: { stats: UnitStats }) {
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  return (
+    <section className="org-stats-panel" data-open={open}>
+      <button type="button" className="org-stats-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)}>
+        <span className="org-stats-title">Количественные показатели</span>
+        <span className="org-stats-summary" aria-hidden={open}>
+          <span><b>{stats.totalEmployees}</b> сотр.</span>
+          <span><b>{stats.totalAssignments}</b> назнач.</span>
+          <span><b>{stats.totalVacancies}</b> вакантно</span>
+          <span><b>{stats.childCount}</b> подразд.</span>
+        </span>
+        <ChevronDown className="org-stats-chevron" aria-hidden />
+      </button>
+      <div id={panelId} className="org-stats-body" aria-hidden={!open} inert={!open}>
+        <div className="org-stats-inner">
+          <div className="org-stats">
+            <Stat label="Сотрудников" value={stats.totalEmployees} sub={`в единице ${stats.directEmployees} · во вложенных ${stats.nestedEmployees}`} />
+            <Stat label="Назначений" value={stats.totalAssignments} sub={`в единице ${stats.directAssignments}`} />
+            <Stat label="Незанятых должностей" value={stats.totalVacancies} sub={`в единице ${stats.directVacancies}`} />
+            <Stat label="Вложенных подразделений" value={stats.childCount} sub={stats.descendantCount !== stats.childCount ? `всего ${stats.descendantCount}` : undefined} />
+            <Stat label="Штатных позиций" value={stats.plannedHeadcount ?? "Не задано"} />
+          </div>
+          <p className="org-muted org-small">Один сотрудник считается один раз, даже если назначен на несколько должностей. Незанятые должности в численность не входят.</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function StatusPill({ assigned }: { assigned: boolean }) {
   return <span className={cn("org-status", assigned ? "is-assigned" : "is-vacant")}>{assigned ? "Сотрудник назначен" : "Сотрудник не назначен"}</span>
 }
 
-export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, editMode, permissions, onSelectUnit, onOpen, onToggleKey }: Props) {
+export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permissions, onSelectUnit, onOpen, onToggleKey }: Props) {
   const [showClosed, setShowClosed] = useState(false)
-  const can = (permission: OrgPermission) => editMode && permissions.includes(permission)
+  const can = (permission: OrgPermission) => permissions.includes(permission)
   const stats = unitStats(index, unit.id)
   const path = unitPath(index, unit.id)
   const parent = unit.parentId !== null ? index.unitById.get(unit.parentId) : undefined
@@ -87,6 +117,13 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, editMod
       </button>
     )
   }
+
+  const addEmployeeButton = (target: { unitId: number; positionId?: number } = { unitId: unit.id }, compact = false) =>
+    can("assignments") ? (
+      <Button size="sm" variant={compact ? "ghost" : "outline"} onClick={() => onOpen({ kind: "assign", ...target })}>
+        <UserPlus data-icon="inline-start" /> Сотрудник
+      </Button>
+    ) : null
 
   // Key employees cover the unit and everything below it; "other" employees are those assigned directly in the unit.
   const unitIds = new Set([unit.id])
@@ -160,11 +197,15 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, editMod
             {permissions.includes("history") ? (
               <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "history", unit })}><History data-icon="inline-start" /> История</Button>
             ) : null}
+            {permissions.includes("history") ? (
+              <Button variant="ghost" size="sm" onClick={() => onOpen({ kind: "history", unit: null })}>Вся история</Button>
+            ) : null}
             {can("structure") || can("ckp") || can("heads") ? (
               <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "unit", mode: "edit", unit })}><Pencil data-icon="inline-start" /> Изменить</Button>
             ) : null}
           </div>
         </div>
+        <StatsPanel key={unit.id} stats={stats} />
       </header>
 
       <Block title="Основная информация">
@@ -187,18 +228,7 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, editMod
         </dl>
       </Block>
 
-      <Block title="Количественные показатели">
-        <div className="org-stats">
-          <Stat label="Сотрудников" value={stats.totalEmployees} sub={`в единице ${stats.directEmployees} · во вложенных ${stats.nestedEmployees}`} />
-          <Stat label="Назначений" value={stats.totalAssignments} sub={`в единице ${stats.directAssignments}`} />
-          <Stat label="Незанятых должностей" value={stats.totalVacancies} sub={`в единице ${stats.directVacancies}`} />
-          <Stat label="Вложенных подразделений" value={stats.childCount} sub={stats.descendantCount !== stats.childCount ? `всего ${stats.descendantCount}` : undefined} />
-          <Stat label="Штатных позиций" value={stats.plannedHeadcount ?? "Не задано"} />
-        </div>
-        <p className="org-muted org-small">Один сотрудник считается один раз, даже если назначен на несколько должностей. Незанятые должности в численность не входят.</p>
-      </Block>
-
-      <Block title="Ключевые сотрудники" count={keyEmployees.length}>
+      <Block title="Ключевые сотрудники" count={keyEmployees.length} action={addEmployeeButton()}>
         {keyEmployees.length ? (
           <ul className="org-people">
             {keyEmployees.map(([id, value]) => (
@@ -211,7 +241,7 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, editMod
         ) : <p className="org-muted">Ключевые сотрудники не отмечены</p>}
       </Block>
 
-      <Block title="Остальные сотрудники" count={otherEmployees.length}>
+      <Block title="Остальные сотрудники" count={otherEmployees.length} action={addEmployeeButton()}>
         {otherEmployees.length ? (
           <ul className="org-people">
             {otherEmployees.map(([id, value]) => (
@@ -266,14 +296,12 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, editMod
                       <p className="org-sub-line">Исполняет обязанности: {employeeButton(activeSub.item.substituteEmployeeId)} до {formatDate(activeSub.item.endDate)}</p>
                     ) : null}
                   </div>
-                  {editMode ? (
-                    <div className="org-row-actions">
-                      {can("assignments") ? <Button size="sm" variant="outline" onClick={() => onOpen({ kind: "assign", position })}><UserPlus data-icon="inline-start" /> Назначить</Button> : null}
-                      {can("substitutions") && holders.length ? <Button size="sm" variant="ghost" onClick={() => onOpen({ kind: "substitution", unit, positionId: position.id })}><Repeat2 data-icon="inline-start" /> Замещение</Button> : null}
-                      {can("positions") ? <Button size="sm" variant="ghost" onClick={() => onOpen({ kind: "position", unit, position })}><Pencil data-icon="inline-start" /> Изменить</Button> : null}
-                      {can("positions") ? <Button size="sm" variant="ghost" onClick={() => onOpen({ kind: "archivePosition", position })}><Archive data-icon="inline-start" /> В архив</Button> : null}
-                    </div>
-                  ) : null}
+                  <div className="org-row-actions">
+                    {addEmployeeButton({ unitId: unit.id, positionId: position.id })}
+                    {can("substitutions") && holders.length ? <Button size="sm" variant="ghost" onClick={() => onOpen({ kind: "substitution", unit, positionId: position.id })}><Repeat2 data-icon="inline-start" /> Замещение</Button> : null}
+                    {can("positions") ? <Button size="sm" variant="ghost" onClick={() => onOpen({ kind: "position", unit, position })}><Pencil data-icon="inline-start" /> Изменить</Button> : null}
+                    {can("positions") ? <Button size="sm" variant="ghost" onClick={() => onOpen({ kind: "archivePosition", position })}><Archive data-icon="inline-start" /> В архив</Button> : null}
+                  </div>
                 </li>
               )
             })}
@@ -297,6 +325,7 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, editMod
                     <span className="org-child-name">{child.number ? `${child.number}. ` : ""}{child.name}</span>
                     <span className="org-muted org-small">{unitTypeLabel(child.type)} · {childStats.totalEmployees} сотр.{childStats.totalVacancies ? ` · вакантно ${childStats.totalVacancies}` : ""}</span>
                   </button>
+                  {(index.positionsByUnit.get(child.id) ?? []).length ? addEmployeeButton({ unitId: child.id }, true) : null}
                 </li>
               )
             })}

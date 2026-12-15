@@ -359,21 +359,72 @@ export async function archiveUnit(id: number, comment?: string): Promise<OrgResu
   })
 }
 
-export async function savePosition(input: { id?: number; unitId: number; name: string; headcount: number | null }): Promise<OrgResult> {
+export type PendingAssignment = { employeeId?: number; newEmployeeName?: string }
+
+function normalizeName(value: unknown) {
+  return str(value, 200).replace(/\s+/g, " ")
+}
+
+async function createEmployeeRecord(tx: Tx, actor: OrgActor, fullName: string, isKey: boolean) {
+  if (fullName.split(" ").length < 2) throw new OrgError("Укажите фамилию и имя сотрудника")
+  const all = await tx.select().from(orgEmployees)
+  if (all.some((employee) => same(employee.fullName, fullName))) throw new OrgError(`Сотрудник «${fullName}» уже есть в системе. Выберите его из списка`)
+  if (isKey) requirePermission(actor, "key_employees")
+  const [created] = await tx.insert(orgEmployees).values({ fullName, isKey }).returning({ id: orgEmployees.id })
+  await log(tx, actor, { objectType: "employee", objectId: created.id, unitId: null, eventType: "employee_created", newValue: fullName })
+  if (isKey) await log(tx, actor, { objectType: "employee", objectId: created.id, unitId: null, eventType: "key_changed", oldValue: "нет", newValue: "да" })
+  return { id: created.id, fullName }
+}
+
+async function createAssignmentRecord(tx: Tx, actor: OrgActor, employee: { id: number; fullName: string }, position: { id: number; unitId: number; name: string }, startedAt: string) {
+  const active = await tx.select().from(orgAssignments).where(and(eq(orgAssignments.positionId, position.id), sql`${orgAssignments.endedAt} IS NULL`))
+  if (active.some((item) => item.employeeId === employee.id)) throw new OrgError(`«${employee.fullName}» уже назначен на эту должность`)
+  const [created] = await tx.insert(orgAssignments).values({ employeeId: employee.id, positionId: position.id, startedAt, createdBy: actor.name }).returning({ id: orgAssignments.id })
+  await log(tx, actor, { objectType: "assignment", objectId: created.id, unitId: position.unitId, eventType: "assigned", newValue: `${employee.fullName} — ${position.name}`, comment: `с ${formatDate(startedAt)}` })
+}
+
+function checkStartDate(startedAt: string) {
+  if (!isIsoDate(startedAt)) throw new OrgError("Укажите корректную дату назначения")
+  if (startedAt > todayInCompanyZone()) throw new OrgError("Дата назначения не может быть в будущем")
+}
+
+export async function savePosition(input: { id?: number; unitId: number; name: string; headcount: number | null; assignments?: PendingAssignment[]; startedAt?: string }): Promise<OrgResult> {
   return mutate(async (tx, actor) => {
     requirePermission(actor, "positions")
     const name = str(input.name, 200)
     if (!name) throw new OrgError("Укажите название должности")
     const headcount = input.headcount === null || input.headcount === undefined ? null : input.headcount
-    if (headcount !== null && (!Number.isInteger(headcount) || headcount < 1 || headcount > 1000)) throw new OrgError("Количество штатных позиций — целое число от 1 до 1000")
+    if (headcount !== null && (!Number.isInteger(headcount) || headcount < 0 || headcount > 1000)) throw new OrgError("Количество штатных позиций — целое число от 0 до 1000")
     const unit = await activeUnit(tx, input.unitId)
     const positions = await tx.select().from(orgPositions).where(and(eq(orgPositions.unitId, unit.id), eq(orgPositions.status, "active")))
 
     if (!input.id) {
       if (positions.some((position) => same(position.name, name))) throw new OrgError("В этом подразделении уже есть должность с таким названием")
+      const pending = Array.isArray(input.assignments) ? input.assignments.slice(0, 100) : []
+      if (headcount !== null && pending.length > headcount) throw new OrgError(`Назначено сотрудников (${pending.length}) больше, чем штатных позиций (${headcount})`)
+      const startedAt = input.startedAt || todayInCompanyZone()
+      if (pending.length) {
+        requirePermission(actor, "assignments")
+        checkStartDate(startedAt)
+      }
       const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${orgPositions.sortOrder}), 0) + 1` }).from(orgPositions)
       const [created] = await tx.insert(orgPositions).values({ unitId: unit.id, name, headcount, sortOrder: next }).returning({ id: orgPositions.id })
       await log(tx, actor, { objectType: "position", objectId: created.id, unitId: unit.id, eventType: "position_created", newValue: name })
+      const seen = new Set<string>()
+      for (const item of pending) {
+        let employee: { id: number; fullName: string }
+        if (idOrNull(item.employeeId) !== null) {
+          const found = await employeeName(tx, item.employeeId as number)
+          if (found.status !== "active") throw new OrgError("Сотрудник неактивен")
+          employee = { id: found.id, fullName: found.fullName }
+        } else {
+          employee = await createEmployeeRecord(tx, actor, normalizeName(item.newEmployeeName), false)
+        }
+        const key = employee.fullName.toLowerCase()
+        if (seen.has(key)) throw new OrgError(`Сотрудник «${employee.fullName}» указан дважды`)
+        seen.add(key)
+        await createAssignmentRecord(tx, actor, employee, { id: created.id, unitId: unit.id, name }, startedAt)
+      }
       return
     }
 
@@ -454,6 +505,18 @@ export async function assignEmployee(input: { employeeId: number; positionId: nu
     if (active.some((item) => item.employeeId === employee.id)) throw new OrgError("Сотрудник уже назначен на эту должность")
     const [created] = await tx.insert(orgAssignments).values({ employeeId: employee.id, positionId: position.id, startedAt: input.startedAt, createdBy: actor.name }).returning({ id: orgAssignments.id })
     await log(tx, actor, { objectType: "assignment", objectId: created.id, unitId: position.unitId, eventType: "assigned", newValue: `${employee.fullName} — ${position.name}`, comment: `с ${formatDate(input.startedAt)}` })
+  })
+}
+
+export async function createEmployeeWithAssignment(input: { fullName: string; isKey?: boolean; positionId: number; startedAt: string }): Promise<OrgResult> {
+  return mutate(async (tx, actor) => {
+    requirePermission(actor, "assignments")
+    const fullName = normalizeName(input.fullName)
+    const [position] = await tx.select().from(orgPositions).where(eq(orgPositions.id, input.positionId)).limit(1)
+    if (!position || position.status !== "active") throw new OrgError("Выберите должность")
+    checkStartDate(input.startedAt)
+    const employee = await createEmployeeRecord(tx, actor, fullName, Boolean(input.isKey))
+    await createAssignmentRecord(tx, actor, employee, position, input.startedAt)
   })
 }
 

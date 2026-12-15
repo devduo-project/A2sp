@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
-import { assignEmployee, getOrgHistory, saveEmployee, savePosition, saveSubstitution, saveUnit } from "@/app/actions/org-structure"
+import { getOrgHistory, saveSubstitution, saveUnit } from "@/app/actions/org-structure"
 import {
   buildIndex,
   descendantIds,
@@ -41,7 +41,7 @@ type BaseProps = {
   onClose: () => void
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="org-field">
       <span className="org-field-label">{label}</span>
@@ -51,7 +51,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   )
 }
 
-function Shell({ title, description, onClose, children, wide }: { title: string; description?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Shell({ title, description, onClose, children, wide }: { title: string; description?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={wide ? "org-dialog org-dialog-wide" : "org-dialog"}>
@@ -65,7 +65,7 @@ function Shell({ title, description, onClose, children, wide }: { title: string;
   )
 }
 
-function Footer({ busy, onClose, submitLabel, disabled }: { busy: boolean; onClose: () => void; submitLabel: string; disabled?: boolean }) {
+export function Footer({ busy, onClose, submitLabel, disabled }: { busy: boolean; onClose: () => void; submitLabel: string; disabled?: boolean }) {
   return (
     <DialogFooter className="org-dialog-footer">
       <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Отмена</Button>
@@ -76,7 +76,7 @@ function Footer({ busy, onClose, submitLabel, disabled }: { busy: boolean; onClo
 
 const NONE = "none"
 
-function employeeOptions(snapshot: OrgSnapshot, exclude: Set<number> = new Set()) {
+export function employeeOptions(snapshot: OrgSnapshot, exclude: Set<number> = new Set()) {
   return snapshot.employees.filter((employee) => employee.status === "active" && !exclude.has(employee.id))
 }
 
@@ -171,122 +171,6 @@ export function UnitDialog({ mode, unit, parentId, snapshot, index, permissions,
           <Input value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} />
         </Field>
         <Footer busy={busy} onClose={onClose} submitLabel={mode === "create" ? "Создать" : "Сохранить"} disabled={!name.trim() || (parent === NONE && !isRoot)} />
-      </form>
-    </Shell>
-  )
-}
-
-export function PositionDialog({ unit, position, run, onClose }: Pick<BaseProps, "run" | "onClose"> & { unit: OrgUnit; position?: OrgPosition }) {
-  const [name, setName] = useState(position?.name ?? "")
-  const [headcount, setHeadcount] = useState(position?.headcount?.toString() ?? "")
-  const [busy, setBusy] = useState(false)
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    const count = headcount.trim() === "" ? null : Number(headcount)
-    const ok = await run(savePosition({ id: position?.id, unitId: unit.id, name, headcount: count }), position ? "Должность обновлена" : "Должность создана")
-    setBusy(false)
-    if (ok) onClose()
-  }
-
-  return (
-    <Shell title={position ? "Редактирование должности" : "Новая должность"} description={unit.name} onClose={onClose}>
-      <form className="org-form" onSubmit={submit}>
-        <Field label="Название должности">
-          <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={200} required autoFocus />
-        </Field>
-        <Field label="Штатных позиций" hint="Оставьте пустым, если нормативная численность не задана. Система не рассчитывает её сама.">
-          <Input type="number" min={1} max={1000} value={headcount} onChange={(event) => setHeadcount(event.target.value)} />
-        </Field>
-        <p className="org-note">Новая должность отображается со статусом «Сотрудник не назначен», пока на неё никто не назначен.</p>
-        <Footer busy={busy} onClose={onClose} submitLabel={position ? "Сохранить" : "Создать"} disabled={!name.trim()} />
-      </form>
-    </Shell>
-  )
-}
-
-export function EmployeeDialog({ permissions, run, onClose }: Pick<BaseProps, "permissions" | "run" | "onClose">) {
-  const [fullName, setFullName] = useState("")
-  const [isKey, setIsKey] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    const ok = await run(saveEmployee({ fullName, isKey }), "Сотрудник добавлен")
-    setBusy(false)
-    if (ok) onClose()
-  }
-
-  return (
-    <Shell title="Новый сотрудник" description="Сотрудник создаётся отдельно от должности. Назначить его можно позже." onClose={onClose}>
-      <form className="org-form" onSubmit={submit}>
-        <Field label="ФИО">
-          <Input value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={200} required autoFocus />
-        </Field>
-        {permissions.includes("key_employees") ? (
-          <label className="org-check"><Checkbox checked={isKey} onCheckedChange={(value) => setIsKey(value === true)} /> Ключевой сотрудник</label>
-        ) : null}
-        <Footer busy={busy} onClose={onClose} submitLabel="Добавить" disabled={!fullName.trim()} />
-      </form>
-    </Shell>
-  )
-}
-
-export function AssignDialog({ position, snapshot, index, run, onClose }: Omit<BaseProps, "permissions"> & { position: OrgPosition }) {
-  const holders = new Set((index.activeByPosition.get(position.id) ?? []).map((item) => item.employeeId))
-  const options = employeeOptions(snapshot, holders)
-  const [mode, setMode] = useState<"existing" | "new">(options.length ? "existing" : "new")
-  const [employeeId, setEmployeeId] = useState("")
-  const [fullName, setFullName] = useState("")
-  const [startedAt, setStartedAt] = useState(snapshot.today)
-  const [busy, setBusy] = useState(false)
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    let targetId = Number(employeeId)
-    if (mode === "new") {
-      const created = await saveEmployee({ fullName, isKey: false })
-      if (!created.ok) {
-        setBusy(false)
-        await run(Promise.resolve(created))
-        return
-      }
-      const normalized = fullName.trim().replace(/\s+/g, " ").toLowerCase()
-      targetId = created.snapshot.employees.find((employee) => employee.fullName.toLowerCase() === normalized)?.id ?? 0
-      await run(Promise.resolve(created))
-    }
-    const ok = await run(assignEmployee({ employeeId: targetId, positionId: position.id, startedAt }), "Сотрудник назначен")
-    setBusy(false)
-    if (ok) onClose()
-  }
-
-  const ready = mode === "new" ? fullName.trim().length > 0 : employeeId !== ""
-  return (
-    <Shell title="Назначение сотрудника" description={`${position.name} — ${index.unitById.get(position.unitId)?.name ?? ""}`} onClose={onClose}>
-      <form className="org-form" onSubmit={submit}>
-        <div className="org-segmented" role="tablist" aria-label="Способ выбора сотрудника">
-          <button type="button" role="tab" aria-selected={mode === "existing"} className={mode === "existing" ? "is-active" : ""} onClick={() => setMode("existing")} disabled={!options.length}>Из списка</button>
-          <button type="button" role="tab" aria-selected={mode === "new"} className={mode === "new" ? "is-active" : ""} onClick={() => setMode("new")}>Новый сотрудник</button>
-        </div>
-        {mode === "existing" ? (
-          <Field label="Сотрудник">
-            <Select value={employeeId} onValueChange={setEmployeeId}>
-              <SelectTrigger><SelectValue placeholder="Выберите сотрудника" /></SelectTrigger>
-              <SelectContent>{options.map((employee) => <SelectItem key={employee.id} value={String(employee.id)}>{employee.fullName}</SelectItem>)}</SelectContent>
-            </Select>
-          </Field>
-        ) : (
-          <Field label="ФИО нового сотрудника">
-            <Input value={fullName} onChange={(event) => setFullName(event.target.value)} maxLength={200} autoFocus />
-          </Field>
-        )}
-        <Field label="Дата назначения">
-          <Input type="date" value={startedAt} max={snapshot.today} onChange={(event) => setStartedAt(event.target.value)} required />
-        </Field>
-        <Footer busy={busy} onClose={onClose} submitLabel="Назначить" disabled={!ready || !startedAt} />
       </form>
     </Shell>
   )
