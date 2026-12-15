@@ -20,6 +20,13 @@ export function unitTypeLabel(type: string) {
   return unitTypes.find((item) => item.value === type)?.label ?? type
 }
 
+// Owner and director-level nodes are single leadership positions, not departments with many employees.
+const leadershipTypes: readonly string[] = ["owner", "general_director", "director"]
+
+export function isLeadershipType(type: string) {
+  return leadershipTypes.includes(type)
+}
+
 export type OrgUnit = {
   id: number
   name: string

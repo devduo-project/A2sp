@@ -4,9 +4,10 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { orgAssignments, orgEmployees, orgHistory, orgPositions, orgSubstitutions, orgUnits } from "@/lib/db/schema"
 import { approvedStructure } from "@/lib/org/seed"
-import { OrgError, getOrgActor, requirePermission, toAccess, type OrgActor } from "@/lib/org/permissions"
-import { formatDate, isIsoDate, substitutionStatus, wouldCreateCycle } from "@/lib/org/stats"
+import { OrgError, allOrgPermissions, getOrgActor, requirePermission, toAccess, type OrgActor } from "@/lib/org/permissions"
+import { formatDate, isIsoDate, isSubstitutionLive, substitutionStatus, wouldCreateCycle } from "@/lib/org/stats"
 import {
+  isLeadershipType,
   unitTypeValues,
   type OrgAccess,
   type OrgHistoryEvent,
@@ -112,6 +113,92 @@ async function seedApprovedStructure() {
   })
 }
 
+// Leadership nodes (owner, directors) hold exactly one position named after the node and one key employee.
+// Idempotent: creates the missing position and, for older prototype data, collapses extra positions and employees without deleting any records.
+async function syncLeadership(tx: Tx, actor: OrgActor, unitId: number) {
+  const [unit] = await tx.select().from(orgUnits).where(eq(orgUnits.id, unitId)).limit(1)
+  if (!unit || unit.status !== "active" || !isLeadershipType(unit.type)) return
+  const today = todayInCompanyZone()
+  const positions = await tx.select().from(orgPositions).where(and(eq(orgPositions.unitId, unit.id), eq(orgPositions.status, "active"))).orderBy(asc(orgPositions.id))
+  const positionIds = positions.map((position) => position.id)
+  const active = positionIds.length
+    ? await tx.select().from(orgAssignments).where(and(inArray(orgAssignments.positionId, positionIds), sql`${orgAssignments.endedAt} IS NULL`)).orderBy(asc(orgAssignments.id))
+    : []
+  const employees = new Map((await tx.select().from(orgEmployees)).map((employee) => [employee.id, employee]))
+  const main = positions.find((position) => same(position.name, unit.name)) ?? positions[0]
+  const mainHolders = main ? active.filter((assignment) => assignment.positionId === main.id) : []
+  const headId = unit.headEmployeeId !== null && employees.get(unit.headEmployeeId)?.status === "active" ? unit.headEmployeeId : null
+  const holderIds = [...new Set(active.map((assignment) => assignment.employeeId))]
+
+  let keyId: number | null
+  if (positions.length === 1 && mainHolders.length <= 1) keyId = mainHolders[0]?.employeeId ?? headId
+  else keyId = headId ?? holderIds.find((id) => employees.get(id)?.isKey) ?? (holderIds.length === 1 ? holderIds[0] : null)
+
+  const note = "Автоматическая корректировка: у руководящей позиции один сотрудник"
+  let mainId: number
+  if (!main) {
+    const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${orgPositions.sortOrder}), 0) + 1` }).from(orgPositions)
+    const [created] = await tx.insert(orgPositions).values({ unitId: unit.id, name: unit.name, headcount: 1, sortOrder: next }).returning({ id: orgPositions.id })
+    mainId = created.id
+    await log(tx, actor, { objectType: "position", objectId: mainId, unitId: unit.id, eventType: "position_created", newValue: unit.name, comment: "Руководящая позиция создана автоматически" })
+  } else {
+    mainId = main.id
+    if (main.name !== unit.name || main.headcount !== 1) {
+      await tx.update(orgPositions).set({ name: unit.name, headcount: 1, updatedAt: new Date() }).where(eq(orgPositions.id, main.id))
+      if (main.name !== unit.name) await log(tx, actor, { objectType: "position", objectId: main.id, unitId: unit.id, eventType: "position_renamed", oldValue: main.name, newValue: unit.name })
+      if (main.headcount !== 1) await log(tx, actor, { objectType: "position", objectId: main.id, unitId: unit.id, eventType: "position_headcount_changed", oldValue: main.headcount === null ? null : String(main.headcount), newValue: "1" })
+    }
+  }
+
+  let keyHeld = false
+  let keyStartedAt: string | null = null
+  for (const assignment of active) {
+    const onMain = assignment.positionId === mainId
+    if (onMain && assignment.employeeId === keyId) {
+      keyHeld = true
+      continue
+    }
+    if (!onMain && assignment.employeeId === keyId) keyStartedAt ??= assignment.startedAt
+    const end = today < assignment.startedAt ? assignment.startedAt : today
+    await tx.update(orgAssignments).set({ endedAt: end }).where(eq(orgAssignments.id, assignment.id))
+    const position = positions.find((item) => item.id === assignment.positionId)
+    await log(tx, actor, { objectType: "assignment", objectId: assignment.id, unitId: unit.id, eventType: "unassigned", oldValue: `${employees.get(assignment.employeeId)?.fullName ?? ""} — ${position?.name ?? ""}`, comment: note })
+  }
+  if (keyId !== null && !keyHeld) {
+    const [created] = await tx.insert(orgAssignments).values({ employeeId: keyId, positionId: mainId, startedAt: keyStartedAt ?? today, createdBy: actor.name }).returning({ id: orgAssignments.id })
+    await log(tx, actor, { objectType: "assignment", objectId: created.id, unitId: unit.id, eventType: "assigned", newValue: `${employees.get(keyId)?.fullName ?? ""} — ${unit.name}`, comment: note })
+  }
+
+  if (positionIds.length) {
+    const substitutions = await tx.select().from(orgSubstitutions).where(inArray(orgSubstitutions.positionId, positionIds))
+    for (const row of substitutions) {
+      if (!isSubstitutionLive(substitutionStatus(toSubstitution(row), today))) continue
+      if (row.positionId === mainId && row.substitutedEmployeeId === keyId) continue
+      await tx.update(orgSubstitutions).set({ manualStatus: "cancelled", updatedBy: actor.name, updatedAt: new Date() }).where(eq(orgSubstitutions.id, row.id))
+      await log(tx, actor, { objectType: "substitution", objectId: row.id, unitId: unit.id, eventType: "substitution_cancelled", comment: note })
+    }
+  }
+  for (const extra of positions.filter((position) => position.id !== mainId)) {
+    await tx.update(orgPositions).set({ status: "archived", updatedAt: new Date() }).where(eq(orgPositions.id, extra.id))
+    await log(tx, actor, { objectType: "position", objectId: extra.id, unitId: unit.id, eventType: "position_archived", oldValue: extra.name, comment: note })
+  }
+
+  if (unit.headEmployeeId !== keyId) {
+    await tx.update(orgUnits).set({ headEmployeeId: keyId, updatedAt: new Date() }).where(eq(orgUnits.id, unit.id))
+    const nameOf = (id: number | null) => (id === null ? null : employees.get(id)?.fullName ?? null)
+    await log(tx, actor, { objectType: "unit", objectId: unit.id, unitId: unit.id, eventType: "head_changed", oldValue: nameOf(unit.headEmployeeId), newValue: nameOf(keyId), comment: note })
+  }
+}
+
+async function syncAllLeadership() {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(724002)`)
+    const actor: OrgActor = { name: "Система", permissions: new Set(allOrgPermissions), canView: true }
+    const units = await tx.select({ id: orgUnits.id }).from(orgUnits).where(and(eq(orgUnits.status, "active"), inArray(orgUnits.type, ["owner", "general_director", "director"])))
+    for (const unit of units) await syncLeadership(tx, actor, unit.id)
+  })
+}
+
 function ensureOrg() {
   ready ??= createTables()
     .catch(async (error) => {
@@ -121,6 +208,7 @@ function ensureOrg() {
       await createTables()
     })
     .then(seedApprovedStructure)
+    .then(syncAllLeadership)
     .catch((error) => {
       ready = undefined
       throw error
@@ -241,6 +329,11 @@ async function activeUnit(tx: Tx, id: number) {
   return unit
 }
 
+async function assertOrdinaryUnit(tx: Tx, unitId: number) {
+  const [unit] = await tx.select({ type: orgUnits.type }).from(orgUnits).where(eq(orgUnits.id, unitId)).limit(1)
+  if (unit && isLeadershipType(unit.type)) throw new OrgError("Это руководящая позиция: сотрудник назначается в разделе «Ключевой сотрудник»")
+}
+
 async function employeeName(tx: Tx, id: number) {
   const [employee] = await tx.select().from(orgEmployees).where(eq(orgEmployees.id, id)).limit(1)
   if (!employee) throw new OrgError("Сотрудник не найден")
@@ -271,10 +364,13 @@ export async function saveUnit(input: UnitInput): Promise<OrgResult> {
     const ckp = str(input.ckp, 4000) || null
     const comment = str(input.comment, 500)
     const parentId = idOrNull(input.parentId)
-    const headEmployeeId = idOrNull(input.headEmployeeId)
+    let headEmployeeId = idOrNull(input.headEmployeeId)
     if (!name) throw new OrgError("Укажите название")
     if (!unitTypeValues.includes(input.type as UnitType)) throw new OrgError("Недопустимый тип организационной единицы")
     const type = input.type as UnitType
+    const leadership = isLeadershipType(type)
+    // The head of a leadership node is always its key employee and changes only through setLeadershipEmployee.
+    if (leadership) headEmployeeId = input.id ? (await tx.select({ head: orgUnits.headEmployeeId }).from(orgUnits).where(eq(orgUnits.id, input.id)).limit(1))[0]?.head ?? null : null
     if (headEmployeeId !== null) await employeeName(tx, headEmployeeId)
 
     const allUnits = await tx.select().from(orgUnits)
@@ -296,6 +392,7 @@ export async function saveUnit(input: UnitInput): Promise<OrgResult> {
       await log(tx, actor, { objectType: "unit", objectId: created.id, unitId: created.id, eventType: "unit_created", newValue: `${name}${number ? ` (№ ${number})` : ""}`, comment })
       if (ckp) await log(tx, actor, { objectType: "unit", objectId: created.id, unitId: created.id, eventType: "ckp_changed", newValue: ckp })
       if (headEmployeeId !== null) await log(tx, actor, { objectType: "unit", objectId: created.id, unitId: created.id, eventType: "head_changed", newValue: (await employeeName(tx, headEmployeeId)).fullName })
+      await syncLeadership(tx, actor, created.id)
       return
     }
 
@@ -334,6 +431,7 @@ export async function saveUnit(input: UnitInput): Promise<OrgResult> {
       const newHead = headEmployeeId !== null ? (await employeeName(tx, headEmployeeId)).fullName : null
       await event("head_changed", oldHead, newHead)
     }
+    await syncLeadership(tx, actor, existing.id)
   })
 }
 
@@ -396,6 +494,7 @@ export async function savePosition(input: { id?: number; unitId: number; name: s
     const headcount = input.headcount === null || input.headcount === undefined ? null : input.headcount
     if (headcount !== null && (!Number.isInteger(headcount) || headcount < 0 || headcount > 1000)) throw new OrgError("Количество штатных позиций — целое число от 0 до 1000")
     const unit = await activeUnit(tx, input.unitId)
+    if (isLeadershipType(unit.type)) throw new OrgError("Должность руководящего узла создаётся автоматически и не редактируется")
     const positions = await tx.select().from(orgPositions).where(and(eq(orgPositions.unitId, unit.id), eq(orgPositions.status, "active")))
 
     if (!input.id) {
@@ -448,6 +547,7 @@ export async function archivePosition(id: number): Promise<OrgResult> {
     requirePermission(actor, "positions")
     const [position] = await tx.select().from(orgPositions).where(eq(orgPositions.id, id)).limit(1)
     if (!position || position.status !== "active") throw new OrgError("Должность не найдена")
+    await assertOrdinaryUnit(tx, position.unitId)
     const active = await tx.select({ id: orgAssignments.id }).from(orgAssignments).where(and(eq(orgAssignments.positionId, id), sql`${orgAssignments.endedAt} IS NULL`))
     if (active.length) throw new OrgError("На должности есть действующие назначения. Сначала снимите сотрудников")
     const today = todayInCompanyZone()
@@ -499,6 +599,7 @@ export async function assignEmployee(input: { employeeId: number; positionId: nu
     if (employee.status !== "active") throw new OrgError("Сотрудник неактивен")
     const [position] = await tx.select().from(orgPositions).where(eq(orgPositions.id, input.positionId)).limit(1)
     if (!position || position.status !== "active") throw new OrgError("Должность не найдена")
+    await assertOrdinaryUnit(tx, position.unitId)
     if (!isIsoDate(input.startedAt)) throw new OrgError("Укажите корректную дату назначения")
     if (input.startedAt > todayInCompanyZone()) throw new OrgError("Дата назначения не может быть в будущем")
     const active = await tx.select().from(orgAssignments).where(and(eq(orgAssignments.positionId, position.id), sql`${orgAssignments.endedAt} IS NULL`))
@@ -514,6 +615,7 @@ export async function createEmployeeWithAssignment(input: { fullName: string; is
     const fullName = normalizeName(input.fullName)
     const [position] = await tx.select().from(orgPositions).where(eq(orgPositions.id, input.positionId)).limit(1)
     if (!position || position.status !== "active") throw new OrgError("Выберите должность")
+    await assertOrdinaryUnit(tx, position.unitId)
     checkStartDate(input.startedAt)
     const employee = await createEmployeeRecord(tx, actor, fullName, Boolean(input.isKey))
     await createAssignmentRecord(tx, actor, employee, position, input.startedAt)
@@ -534,6 +636,52 @@ export async function unassignEmployee(assignmentId: number, endedAt?: string): 
     const employee = await employeeName(tx, assignment.employeeId)
     await tx.update(orgAssignments).set({ endedAt: end }).where(eq(orgAssignments.id, assignment.id))
     await log(tx, actor, { objectType: "assignment", objectId: assignment.id, unitId: position?.unitId ?? null, eventType: "unassigned", oldValue: `${employee.fullName} — ${position?.name ?? ""}`, comment: `до ${formatDate(end)}` })
+    if (position) {
+      const [unit] = await tx.select().from(orgUnits).where(eq(orgUnits.id, position.unitId)).limit(1)
+      if (unit && isLeadershipType(unit.type) && unit.headEmployeeId === employee.id) {
+        await tx.update(orgUnits).set({ headEmployeeId: null, updatedAt: new Date() }).where(eq(orgUnits.id, unit.id))
+        await log(tx, actor, { objectType: "unit", objectId: unit.id, unitId: unit.id, eventType: "head_changed", oldValue: employee.fullName, newValue: null })
+      }
+    }
+  })
+}
+
+// Appoints or replaces the single key employee of a leadership node. The previous assignment is closed, never deleted.
+export async function setLeadershipEmployee(input: { unitId: number; employeeId?: number; newEmployeeName?: string; startedAt: string }): Promise<OrgResult> {
+  return mutate(async (tx, actor) => {
+    requirePermission(actor, "assignments")
+    const unit = await activeUnit(tx, input.unitId)
+    if (!isLeadershipType(unit.type)) throw new OrgError("Эта единица не является руководящей позицией")
+    checkStartDate(input.startedAt)
+    await syncLeadership(tx, actor, unit.id)
+    const [position] = await tx.select().from(orgPositions).where(and(eq(orgPositions.unitId, unit.id), eq(orgPositions.status, "active"))).limit(1)
+    if (!position) throw new OrgError("Руководящая позиция не найдена")
+    const current = await tx.select().from(orgAssignments).where(and(eq(orgAssignments.positionId, position.id), sql`${orgAssignments.endedAt} IS NULL`))
+
+    let employee: { id: number; fullName: string }
+    if (idOrNull(input.employeeId) !== null) {
+      const found = await employeeName(tx, input.employeeId as number)
+      if (found.status !== "active") throw new OrgError("Сотрудник неактивен")
+      employee = { id: found.id, fullName: found.fullName }
+    } else {
+      employee = await createEmployeeRecord(tx, actor, normalizeName(input.newEmployeeName), false)
+    }
+    if (current.some((item) => item.employeeId === employee.id)) throw new OrgError(`«${employee.fullName}» уже занимает эту позицию`)
+
+    const today = todayInCompanyZone()
+    for (const previous of current) {
+      if (input.startedAt < previous.startedAt) throw new OrgError("Дата назначения не может быть раньше начала действующего назначения")
+      const substitutions = (await tx.select().from(orgSubstitutions).where(and(eq(orgSubstitutions.positionId, position.id), eq(orgSubstitutions.substitutedEmployeeId, previous.employeeId)))).map(toSubstitution)
+      if (substitutions.some((item) => isSubstitutionLive(substitutionStatus(item, today)))) throw new OrgError("По этой позиции оформлено замещение. Сначала завершите или отмените его")
+      const old = await employeeName(tx, previous.employeeId)
+      await tx.update(orgAssignments).set({ endedAt: input.startedAt }).where(eq(orgAssignments.id, previous.id))
+      await log(tx, actor, { objectType: "assignment", objectId: previous.id, unitId: unit.id, eventType: "unassigned", oldValue: `${old.fullName} — ${position.name}`, comment: `до ${formatDate(input.startedAt)}` })
+    }
+    await createAssignmentRecord(tx, actor, employee, position, input.startedAt)
+
+    const previousHead = unit.headEmployeeId !== null ? (await tx.select().from(orgEmployees).where(eq(orgEmployees.id, unit.headEmployeeId)).limit(1))[0]?.fullName ?? null : null
+    await tx.update(orgUnits).set({ headEmployeeId: employee.id, updatedAt: new Date() }).where(eq(orgUnits.id, unit.id))
+    await log(tx, actor, { objectType: "unit", objectId: unit.id, unitId: unit.id, eventType: "head_changed", oldValue: previousHead, newValue: employee.fullName })
   })
 }
 

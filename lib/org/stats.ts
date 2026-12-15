@@ -57,6 +57,12 @@ export function buildIndex(snapshot: OrgSnapshot) {
   return { units, unitById, childrenByUnit, positions, positionById, positionsByUnit, employeeById, activeByPosition, activeByEmployee }
 }
 
+// The single position of a leadership node: the one named after the node, otherwise the first one.
+export function leadershipPosition(index: OrgIndex, unit: Pick<OrgUnit, "id" | "name">) {
+  const positions = index.positionsByUnit.get(unit.id) ?? []
+  return positions.find((position) => position.name.trim().toLowerCase() === unit.name.trim().toLowerCase()) ?? positions[0]
+}
+
 export function descendantIds(index: OrgIndex, unitId: number): number[] {
   const result: number[] = []
   const stack = [...(index.childrenByUnit.get(unitId) ?? [])]

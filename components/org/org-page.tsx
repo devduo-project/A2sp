@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { archivePosition, archiveUnit, cancelSubstitution, endSubstitution, setEmployeeKey, unassignEmployee } from "@/app/actions/org-structure"
 import { OrgTree } from "@/components/org/org-tree"
 import { OrgUnitDetails, type OrgDialog } from "@/components/org/org-unit-details"
-import { EmployeeAssignDialog, PositionDialog } from "@/components/org/org-employee-dialogs"
+import { EmployeeAssignDialog, KeyEmployeeDialog, PositionDialog } from "@/components/org/org-employee-dialogs"
 import { EmployeeDirectory, EmployeePlaceholder } from "@/components/org/org-employee-directory"
 import {
   ConfirmDialog,
@@ -171,6 +171,7 @@ export function OrgPage({ initial }: Props) {
       {dialog?.kind === "position" ? <PositionDialog key={dialog.position?.id ?? `new-${dialog.unit.id}`} unit={dialog.unit} position={dialog.position} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
       {dialog?.kind === "employee" ? <EmployeeAssignDialog newOnly unitId={dialog.unitId} positionId={dialog.positionId} {...shared} /> : null}
       {dialog?.kind === "assign" ? <EmployeeAssignDialog unitId={dialog.unitId} positionId={dialog.positionId} {...shared} /> : null}
+      {dialog?.kind === "keyEmployee" ? <KeyEmployeeDialog key={dialog.unit.id} unit={dialog.unit} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
       {dialog?.kind === "substitution" ? <SubstitutionDialog unit={dialog.unit} substitution={dialog.substitution} initialPositionId={dialog.positionId} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
       {dialog?.kind === "employeeCard" ? <EmployeeCardStub employeeId={dialog.employeeId} snapshot={snapshot} index={index} onClose={close} /> : null}
       {dialog?.kind === "history" ? <HistoryDialog unit={dialog.unit} onClose={close} /> : null}
