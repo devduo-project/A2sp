@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { deadlinePresets, employeesBySurname, formatDay, parseDay, type DeadlineFilter, type DeadlinePreset } from "@/lib/task-list"
+import { unitLabel, type UnitOption } from "@/lib/org/task-units"
 import { cn } from "@/lib/utils"
 
 const toggle = <T extends string>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value])
@@ -52,6 +53,38 @@ export function ExecutorFilter({ value, onChange }: { value: string[]; onChange:
       <div className="tasks-filter-list">
         {options.map((name) => <CheckOption key={name} checked={value.includes(name)} label={name} onChange={() => onChange(toggle(value, name))} />)}
         {options.length === 0 && <p className="tasks-filter-empty">Сотрудники не найдены</p>}
+      </div>
+    </FilterPopover>
+  )
+}
+
+export function UnitFilter({ value, options, onChange }: { value: number | null; options: UnitOption[]; onChange: (value: number | null) => void }) {
+  const [query, setQuery] = useState("")
+  const needle = query.trim().toLocaleLowerCase("ru-RU")
+  const visible = needle ? options.filter(({ unit }) => unitLabel(unit).toLocaleLowerCase("ru-RU").includes(needle)) : options
+  const selected = options.find(({ unit }) => unit.id === value)
+  const summary = selected ? unitLabel(selected.unit) : "Все подразделения"
+  return (
+    <FilterPopover label="Подразделение исполнителя" summary={summary} active={value !== null}>
+      <label className="tasks-filter-search">
+        <Search aria-hidden="true" />
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск по названию" aria-label="Поиск подразделения" />
+      </label>
+      <div className="tasks-filter-list">
+        <button type="button" className="tasks-unit-option" aria-pressed={value === null} onClick={() => onChange(null)}>Все подразделения</button>
+        {visible.map(({ unit, depth }) => (
+          <button
+            key={unit.id}
+            type="button"
+            className="tasks-unit-option"
+            aria-pressed={value === unit.id}
+            style={{ paddingLeft: needle ? undefined : 8 + depth * 14 }}
+            onClick={() => onChange(unit.id)}
+          >
+            {unitLabel(unit)}
+          </button>
+        ))}
+        {visible.length === 0 && <p className="tasks-filter-empty">Подразделения не найдены</p>}
       </div>
     </FilterPopover>
   )

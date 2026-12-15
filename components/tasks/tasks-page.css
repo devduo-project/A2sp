@@ -24,6 +24,9 @@
 .tasks-filter-list { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
 .tasks-filter-option { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 14px; cursor: pointer; }
 .tasks-filter-option:hover { background: color-mix(in oklab, var(--ring) 8%, transparent); }
+.tasks-unit-option { padding: 7px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.tasks-unit-option:hover { background: color-mix(in oklab, var(--ring) 8%, transparent); }
+.tasks-unit-option[aria-pressed="true"] { background: color-mix(in oklab, var(--ring) 14%, transparent); font-weight: 600; }
 .tasks-filter-search { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted-foreground); }
 .tasks-filter-search svg { width: 14px; height: 14px; flex: none; }
 .tasks-filter-search input { height: 34px; border: 0; background: transparent; box-shadow: none; padding: 0; font-size: 13px; }

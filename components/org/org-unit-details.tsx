@@ -1,7 +1,7 @@
 "use client"
 
 import { useId, useState, type ReactNode } from "react"
-import { Archive, ChevronDown, History, Pencil, Plus, Repeat2, Star, UserMinus, UserPlus } from "lucide-react"
+import { Archive, ChevronDown, History, ListChecks, Pencil, Plus, Repeat2, Star, UserMinus, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { TypeIcon } from "@/components/org/org-tree"
@@ -41,6 +41,7 @@ type Props = {
   onSelectUnit: (unitId: number) => void
   onOpen: (dialog: OrgDialog) => void
   onToggleKey: (employeeId: number, isKey: boolean) => void
+  onOpenTasks: (unitId: number) => void
 }
 
 function Block({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
@@ -100,7 +101,7 @@ function StatusPill({ assigned }: { assigned: boolean }) {
   return <span className={cn("org-status", assigned ? "is-assigned" : "is-vacant")}>{assigned ? "Сотрудник назначен" : "Сотрудник не назначен"}</span>
 }
 
-export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permissions, onSelectUnit, onOpen, onToggleKey }: Props) {
+export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permissions, onSelectUnit, onOpen, onToggleKey, onOpenTasks }: Props) {
   const [showClosed, setShowClosed] = useState(false)
   const can = (permission: OrgPermission) => permissions.includes(permission)
   const stats = unitStats(index, unit.id)
@@ -198,14 +199,15 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
             <TypeIcon type={unit.type} className={cn("org-title-icon", `type-${unit.type}`)} />
             <h2>{unit.number ? `${unit.number}. ` : ""}{unit.name}</h2>
             {leadership ? <span className="org-leader-badge">Руководящая позиция</span> : null}
-          </div>
-          <div className="org-title-actions">
-            {permissions.includes("history") ? (
-              <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "history", unit })}><History data-icon="inline-start" /> История</Button>
-            ) : null}
             {can("structure") || can("ckp") || can("heads") ? (
               <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "unit", mode: "edit", unit })}><Pencil data-icon="inline-start" /> Изменить</Button>
             ) : null}
+          </div>
+          <div className="org-title-actions">
+            {permissions.includes("history") ? (
+              <Button variant="ghost" size="icon" aria-label="История изменений" title="История изменений" onClick={() => onOpen({ kind: "history", unit })}><History /></Button>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={() => onOpenTasks(unit.id)}><ListChecks data-icon="inline-start" /> Задачи</Button>
           </div>
         </div>
         <StatsPanel key={unit.id} stats={stats} />
