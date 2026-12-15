@@ -138,3 +138,16 @@ export const orgHistory = pgTable("org_history", {
   comment: text("comment"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 })
+
+export type EmployeeMessenger = { id: string; name: string; url: string }
+
+export const orgEmployeeProfiles = pgTable("org_employee_profiles", {
+  employeeId: integer("employee_id").primaryKey(),
+  email: text("email").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  messengers: jsonb("messengers").$type<EmployeeMessenger[]>().notNull().default([]),
+  registration: jsonb("registration").$type<Record<string, string>>().notNull().default({}),
+  photoData: text("photo_data"),
+  photoUpdatedAt: timestamp("photo_updated_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})

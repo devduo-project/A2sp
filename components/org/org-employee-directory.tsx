@@ -4,6 +4,7 @@ import { useId } from "react"
 import { ChevronRight, UserPlus, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { EmployeeAvatar } from "@/components/org/employee-avatar"
 import type { DirectoryEntry } from "@/lib/org/stats"
 
 type Props = {
@@ -11,12 +12,13 @@ type Props = {
   open: boolean
   selectedId: number | null
   canCreate: boolean
+  photos: Record<number, number | null>
   onToggle: () => void
   onSelect: (employeeId: number) => void
   onCreate: () => void
 }
 
-export function EmployeeDirectory({ entries, open, selectedId, canCreate, onToggle, onSelect, onCreate }: Props) {
+export function EmployeeDirectory({ entries, open, selectedId, canCreate, photos, onToggle, onSelect, onCreate }: Props) {
   const listId = useId()
   return (
     <section className="org-directory" data-open={open} aria-label="Справочник сотрудников">
@@ -38,12 +40,15 @@ export function EmployeeDirectory({ entries, open, selectedId, canCreate, onTogg
                 const selected = selectedId === employee.id
                 return (
                   <li key={employee.id}>
-                    <button type="button" className={cn("org-employee-row", selected && "is-selected")} aria-current={selected ? "true" : undefined} onClick={() => onSelect(employee.id)}>
-                      <span className="org-employee-line">
-                        <span className="org-employee-name">{employee.fullName}</span>
-                        {codes.length ? <span className="org-code">{codes.join(", ")}</span> : null}
+                    <button type="button" className={cn("org-employee-row has-avatar", selected && "is-selected")} aria-current={selected ? "true" : undefined} onClick={() => onSelect(employee.id)}>
+                      <EmployeeAvatar employeeId={employee.id} fullName={employee.fullName} photoVersion={photos[employee.id]} size="sm" />
+                      <span className="emp-row-text">
+                        <span className="org-employee-line">
+                          <span className="org-employee-name">{employee.fullName}</span>
+                          {codes.length ? <span className="org-code">{codes.join(", ")}</span> : null}
+                        </span>
+                        <span className="org-employee-position">{positions.length ? positions.join(", ") : "Без назначения"}</span>
                       </span>
-                      <span className="org-employee-position">{positions.length ? positions.join(", ") : "Без назначения"}</span>
                     </button>
                   </li>
                 )
