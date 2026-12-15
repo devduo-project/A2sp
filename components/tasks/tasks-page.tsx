@@ -126,10 +126,14 @@ export function TasksPage({
   orgSnapshot,
   initialUnitId = null,
   onInitialUnitApplied,
-}: {
+  initialTaskId = null,
+  onInitialTaskApplied,
+  }: {
   orgSnapshot: OrgSnapshot | null
   initialUnitId?: number | null
   onInitialUnitApplied?: () => void
+  initialTaskId?: number | null
+  onInitialTaskApplied?: () => void
   leads: Lead[]
   systemTasks: QualificationTaskMap
   onOpenLead: (leadId: string) => void
@@ -145,7 +149,10 @@ export function TasksPage({
   const scope = useMemo(() => (orgSnapshot ? buildTaskScope(orgSnapshot) : null), [orgSnapshot])
   const unitChoices = useMemo(() => (scope ? unitOptions(scope.index) : []), [scope])
   const [createOpen, setCreateOpen] = useState(false)
-  const [openedKey, setOpenedKey] = useState<number | null>(null)
+  const [openedKey, setOpenedKey] = useState<number | null>(initialTaskId)
+  useEffect(() => {
+    if (initialTaskId !== null) onInitialTaskApplied?.()
+  }, [initialTaskId, onInitialTaskApplied])
   const { data: items, error, isLoading, mutate } = useSWR("all-tasks", () => getAllTasks())
   // Row actions live in local prototype state only; nothing here is written to the database.
   const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({})

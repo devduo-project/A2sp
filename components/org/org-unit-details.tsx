@@ -5,6 +5,7 @@ import { Archive, ChevronDown, History, ListChecks, Pencil, Plus, Repeat2, Star,
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { TypeIcon } from "@/components/org/org-tree"
+import { EmployeeAvatar } from "@/components/org/employee-avatar"
 import { formatDate, isSubstitutionLive, leadershipPosition, positionVacancies, substitutionStatus, unitPath, unitStats, type OrgIndex, type UnitStats } from "@/lib/org/stats"
 import {
   isLeadershipType,
@@ -21,7 +22,7 @@ export type OrgDialog =
   | { kind: "unit"; mode: "create" | "edit"; unit?: OrgUnit; parentId?: number }
   | { kind: "position"; unit: OrgUnit; position?: OrgPosition }
   | { kind: "employee"; unitId?: number; positionId?: number }
-  | { kind: "assign"; unitId?: number; positionId?: number }
+  | { kind: "assign"; unitId?: number; positionId?: number; employeeId?: number }
   | { kind: "keyEmployee"; unit: OrgUnit }
   | { kind: "substitution"; unit: OrgUnit; substitution?: OrgSubstitution; positionId?: number }
   | { kind: "employeeCard"; employeeId: number }
@@ -42,6 +43,7 @@ type Props = {
   onOpen: (dialog: OrgDialog) => void
   onToggleKey: (employeeId: number, isKey: boolean) => void
   onOpenTasks: (unitId: number) => void
+  photos: Record<number, number | null>
 }
 
 function Block({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
@@ -101,7 +103,7 @@ function StatusPill({ assigned }: { assigned: boolean }) {
   return <span className={cn("org-status", assigned ? "is-assigned" : "is-vacant")}>{assigned ? "Сотрудник назначен" : "Сотрудник не назначен"}</span>
 }
 
-export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permissions, onSelectUnit, onOpen, onToggleKey, onOpenTasks }: Props) {
+export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permissions, onSelectUnit, onOpen, onToggleKey, onOpenTasks, photos }: Props) {
   const [showClosed, setShowClosed] = useState(false)
   const can = (permission: OrgPermission) => permissions.includes(permission)
   const stats = unitStats(index, unit.id)
@@ -118,8 +120,9 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
     const employee = index.employeeById.get(employeeId)
     if (!employee) return null
     return (
-      <button type="button" className="org-link" onClick={() => onOpen({ kind: "employeeCard", employeeId })}>
-        {employee.fullName}
+      <button type="button" className="org-link emp-ref" onClick={() => onOpen({ kind: "employeeCard", employeeId })}>
+        <EmployeeAvatar employeeId={employeeId} fullName={employee.fullName} photoVersion={photos[employeeId]} size="xs" />
+        <span>{employee.fullName}</span>
       </button>
     )
   }

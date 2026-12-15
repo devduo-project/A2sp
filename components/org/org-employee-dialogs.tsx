@@ -116,14 +116,15 @@ type AssignProps = {
   onClose: () => void
   unitId?: number
   positionId?: number
+  employeeId?: number
   newOnly?: boolean
 }
 
 // One dialog for both flows: assigning someone already in the directory and creating a new employee together with a position.
-export function EmployeeAssignDialog({ snapshot, index, permissions, run, onClose, unitId: initialUnitId, positionId: initialPositionId, newOnly }: AssignProps) {
+export function EmployeeAssignDialog({ snapshot, index, permissions, run, onClose, unitId: initialUnitId, positionId: initialPositionId, employeeId: initialEmployeeId, newOnly }: AssignProps) {
   const ids = useId()
   const [mode, setMode] = useState<"existing" | "new">(newOnly ? "new" : "existing")
-  const [employeeId, setEmployeeId] = useState("")
+  const [employeeId, setEmployeeId] = useState(initialEmployeeId ? String(initialEmployeeId) : "")
   const [fullName, setFullName] = useState("")
   const [isKey, setIsKey] = useState(false)
   const [unitValue, setUnitValue] = useState(initialUnitId ? String(initialUnitId) : initialPositionId ? String(index.positionById.get(initialPositionId)?.unitId ?? "") : "")

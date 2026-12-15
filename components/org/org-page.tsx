@@ -2,16 +2,19 @@
 
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
+import useSWR from "swr"
 import { ChevronsDownUp, ChevronsUpDown, History } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { archivePosition, archiveUnit, cancelSubstitution, endSubstitution, setEmployeeKey, unassignEmployee } from "@/app/actions/org-structure"
+import { getEmployeeProfiles } from "@/app/actions/org-profiles"
+import { EmployeeProfile } from "@/components/org/employee-profile"
+import { emptyProfile } from "@/lib/org/profile"
 import { OrgTree } from "@/components/org/org-tree"
 import { OrgUnitDetails, type OrgDialog } from "@/components/org/org-unit-details"
 import { EmployeeAssignDialog, KeyEmployeeDialog, PositionDialog } from "@/components/org/org-employee-dialogs"
-import { EmployeeDirectory, EmployeePlaceholder } from "@/components/org/org-employee-directory"
+import { EmployeeDirectory } from "@/components/org/org-employee-directory"
 import {
   ConfirmDialog,
-  EmployeeCardStub,
   HistoryDialog,
   SubstitutionDialog,
   UnitDialog,
@@ -25,10 +28,11 @@ import "@/components/org/org-page.css"
 type Props = {
   initial: { snapshot: OrgSnapshot; access: OrgAccess } | null
   onOpenTasks: (unitId: number) => void
+  onOpenTask: (taskId: number) => void
   onSnapshotChange: (snapshot: OrgSnapshot) => void
 }
 
-export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
+export function OrgPage({ initial, onOpenTasks, onOpenTask, onSnapshotChange }: Props) {
   const [snapshot, setSnapshot] = useState<OrgSnapshot | null>(initial?.snapshot ?? null)
   const access = initial?.access
   const index = useMemo(() => (snapshot ? buildIndex(snapshot) : null), [snapshot])
@@ -37,6 +41,8 @@ export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
   const [directoryOpen, setDirectoryOpen] = useState(false)
   const [employeeId, setEmployeeId] = useState<number | null>(null)
   const [dialog, setDialog] = useState<OrgDialog | null>(null)
+  const { data: profiles, mutate: mutateProfiles } = useSWR("employee-profiles", () => getEmployeeProfiles())
+  const photos = useMemo(() => Object.fromEntries((profiles ?? []).map((item) => [item.employeeId, item.photoVersion])) as Record<number, number | null>, [profiles])
   const [expanded, setExpanded] = useState<Set<number>>(() => {
     const roots = initial?.snapshot.units.filter((unit) => unit.parentId === null).map((unit) => unit.id) ?? []
     const second = initial?.snapshot.units.filter((unit) => unit.parentId !== null && roots.includes(unit.parentId)).map((unit) => unit.id) ?? []
@@ -110,6 +116,15 @@ export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
   })()
 
   const close = () => setDialog(null)
+  const openDialog = (next: OrgDialog) => {
+    if (next.kind === "employeeCard") {
+      setDialog(null)
+      setEmployeeId(next.employeeId)
+      return
+    }
+    setDialog(next)
+  }
+  const profileEmployee = employeeId !== null ? index.employeeById.get(employeeId) : undefined
   const shared = { snapshot, index, permissions: access.permissions, run, onClose: close }
 
   return (
@@ -148,6 +163,7 @@ export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
           open={directoryOpen}
           selectedId={employeeId}
           canCreate={access.permissions.includes("assignments")}
+          photos={photos}
           onToggle={() => setDirectoryOpen((value) => !value)}
           onSelect={setEmployeeId}
           onCreate={() => setDialog({ kind: "employee" })}
@@ -159,8 +175,23 @@ export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
       </aside>
 
       <section className="org-detail-pane" aria-label="Информация о подразделении">
-        {employeeId !== null ? (
-          <EmployeePlaceholder />
+        {profileEmployee ? (
+          <EmployeeProfile
+            key={profileEmployee.id}
+            employee={profileEmployee}
+            profile={(profiles ?? []).find((item) => item.employeeId === profileEmployee.id) ?? emptyProfile(profileEmployee.id)}
+            snapshot={snapshot}
+            index={index}
+            canEdit={access.permissions.includes("assignments")}
+            run={run}
+            backLabel="К структуре"
+            onBack={() => setEmployeeId(null)}
+            onProfiles={(next) => void mutateProfiles(next, false)}
+            onOpenEmployee={setEmployeeId}
+            onOpenUnit={revealAndSelect}
+            onOpenDialog={openDialog}
+            onOpenTask={onOpenTask}
+          />
         ) : unit ? (
           <OrgUnitDetails
             snapshot={snapshot}
@@ -169,7 +200,8 @@ export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
             focusPositionId={focusPositionId}
             permissions={access.permissions}
             onSelectUnit={revealAndSelect}
-            onOpen={setDialog}
+            onOpen={openDialog}
+            photos={photos}
             onOpenTasks={onOpenTasks}
             onToggleKey={(employeeId, isKey) => void run(setEmployeeKey(employeeId, isKey), isKey ? "Сотрудник отмечен как ключевой" : "Отметка снята")}
           />
@@ -181,10 +213,9 @@ export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
       {dialog?.kind === "unit" ? <UnitDialog key={dialog.unit?.id ?? `new-${dialog.parentId}`} mode={dialog.mode} unit={dialog.unit} parentId={dialog.parentId} {...shared} /> : null}
       {dialog?.kind === "position" ? <PositionDialog key={dialog.position?.id ?? `new-${dialog.unit.id}`} unit={dialog.unit} position={dialog.position} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
       {dialog?.kind === "employee" ? <EmployeeAssignDialog newOnly unitId={dialog.unitId} positionId={dialog.positionId} {...shared} /> : null}
-      {dialog?.kind === "assign" ? <EmployeeAssignDialog unitId={dialog.unitId} positionId={dialog.positionId} {...shared} /> : null}
+      {dialog?.kind === "assign" ? <EmployeeAssignDialog unitId={dialog.unitId} positionId={dialog.positionId} employeeId={dialog.employeeId} {...shared} /> : null}
       {dialog?.kind === "keyEmployee" ? <KeyEmployeeDialog key={dialog.unit.id} unit={dialog.unit} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
       {dialog?.kind === "substitution" ? <SubstitutionDialog unit={dialog.unit} substitution={dialog.substitution} initialPositionId={dialog.positionId} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
-      {dialog?.kind === "employeeCard" ? <EmployeeCardStub employeeId={dialog.employeeId} snapshot={snapshot} index={index} onClose={close} /> : null}
       {dialog?.kind === "history" ? <HistoryDialog unit={dialog.unit} onClose={close} /> : null}
       {confirm ? <ConfirmDialog state={confirm} onClose={close} /> : null}
     </div>
