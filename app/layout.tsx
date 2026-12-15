@@ -1,11 +1,11 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { Figtree } from "next/font/google"
+import { Manrope } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
 import "./globals.css"
 
-const figtree = Figtree({
-  subsets: ["latin"],
+const manrope = Manrope({
+  subsets: ["latin", "cyrillic"],
   display: "swap",
   variable: "--font-figtree",
 })
@@ -22,7 +22,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ru" className={`${figtree.variable} antialiased`}>
+    <html lang="ru" className={`${manrope.variable} antialiased`}>
       <body className="font-sans">
         {children}
         <Toaster theme="light" position="top-center" />
