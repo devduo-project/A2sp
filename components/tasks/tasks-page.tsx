@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ChartGantt,
   ChevronDown,
   Columns3,
   List,
@@ -22,6 +23,7 @@ import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
 import { DeadlineFilter, ExecutorFilter } from "@/components/tasks/task-filters"
 import { TasksBoard } from "@/components/tasks/tasks-board"
+import { TasksGantt } from "@/components/tasks/tasks-gantt"
 import { TaskTitleCell, type TaskRowActions } from "@/components/tasks/task-title-cell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -46,12 +48,13 @@ import {
   type TaskFilters,
   type TaskRow,
 } from "@/lib/task-list"
+import type { TaskSchedule } from "@/lib/task-schedule"
 import { seedSubtasks, subtaskProgress, type Subtask } from "@/lib/task-subtasks"
 import { seedComments, type TaskWorkspaceData } from "@/lib/task-workspace"
 import { cn } from "@/lib/utils"
 import "@/components/tasks/tasks-page.css"
 
-type TasksView = "list" | "board"
+type TasksView = "list" | "board" | "gantt"
 
 const contextLabel = (context: string) => taskContexts.find((item) => item.id === context)?.label ?? "Лиды"
 
@@ -134,6 +137,8 @@ export function TasksPage({
   // Row actions live in local prototype state only; nothing here is written to the database.
   const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({})
   const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({})
+  // Deadlines placed on the Gantt chart; like the other row actions they live in prototype state and feed every view and filter.
+  const [scheduleOverrides, setScheduleOverrides] = useState<Record<string, TaskSchedule>>({})
   const [archivedKeys, setArchivedKeys] = useState<string[]>([])
   const [copies, setCopies] = useState<TaskListItem[]>([])
   const [editingKey, setEditingKey] = useState<string | null>(null)
@@ -165,9 +170,17 @@ export function TasksPage({
       return [systemRow(task, qualificationTaskTitle, executor, [lead.company, lead.request].filter(Boolean).join(" — "))]
     })
     return [...regular, ...system]
-      .map((row) => ({ ...row, title: titleOverrides[row.key] ?? row.title, status: statusOverrides[row.key] ?? row.status }))
+      .map((row) => {
+        const schedule = scheduleOverrides[row.key]
+        return {
+          ...row,
+          title: titleOverrides[row.key] ?? row.title,
+          status: statusOverrides[row.key] ?? row.status,
+          ...(schedule ? { startDate: schedule.start, dueDate: schedule.due } : {}),
+        }
+      })
       .sort((a, b) => (Date.parse(b.createdAt) - Date.parse(a.createdAt)) * (createdSort === "desc" ? 1 : -1))
-  }, [items, copies, systemTasks, leads, titleOverrides, statusOverrides, createdSort])
+  }, [items, copies, systemTasks, leads, titleOverrides, statusOverrides, scheduleOverrides, createdSort])
 
   const activeRows = useMemo(() => allRows.filter((row) => !archivedKeys.includes(row.key)), [allRows, archivedKeys])
   const archivedRows = useMemo(() => allRows.filter((row) => archivedKeys.includes(row.key)), [allRows, archivedKeys])
@@ -182,8 +195,8 @@ export function TasksPage({
     const found = [...(items ?? []), ...copies].find((item) => item.id === openedKey)
     if (!found) return null
     const key = `task-${found.id}`
-    return { ...found, title: titleOverrides[key] ?? found.title, status: statusOverrides[key] ?? found.status }
-  }, [openedKey, items, copies, titleOverrides, statusOverrides])
+    return { ...found, title: titleOverrides[key] ?? found.title, status: statusOverrides[key] ?? found.status, dueDate: scheduleOverrides[key]?.due ?? found.dueDate }
+  }, [openedKey, items, copies, titleOverrides, statusOverrides, scheduleOverrides])
 
   const openedWorkspace = useMemo(() => {
     if (!openedItem) return null
@@ -245,6 +258,22 @@ export function TasksPage({
     },
   }
 
+  const changeSchedule = (row: TaskRow, next: TaskSchedule, message: string) => {
+    const previous = scheduleOverrides[row.key]
+    setScheduleOverrides((current) => ({ ...current, [row.key]: next }))
+    toast.success(message, {
+      id: "gantt-schedule",
+      action: {
+        label: "Отменить",
+        onClick: () =>
+          setScheduleOverrides((current) => {
+            const { [row.key]: _discarded, ...rest } = current
+            return previous ? { ...rest, [row.key]: previous } : rest
+          }),
+      },
+    })
+  }
+
   const restoreFromArchive = (row: TaskRow) => {
     setArchivedKeys((current) => current.filter((key) => key !== row.key))
     toast.success("Задача возвращена из архива")
@@ -292,6 +321,7 @@ export function TasksPage({
             <div className="tasks-view-switch" role="group" aria-label="Режим отображения задач">
               <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><List aria-hidden="true" />Список</button>
               <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><Columns3 aria-hidden="true" />План</button>
+              <button type="button" aria-pressed={view === "gantt"} onClick={() => setView("gantt")}><ChartGantt aria-hidden="true" />Гант</button>
             </div>
           )}
           <button type="button" className="tasks-archive-toggle" aria-pressed={showArchive} onClick={() => setShowArchive((value) => !value)}>
@@ -325,6 +355,15 @@ export function TasksPage({
           onToggleSubtask={toggleSubtask}
           onOpenEntity={openEntity}
           onMove={(row, status) => setLocalStatus(row.key, status)}
+        />
+      )}
+
+      {view === "gantt" && !showArchive && !error && (
+        <TasksGantt
+          rows={visible}
+          onOpen={openRow}
+          onSchedule={(row, next) => changeSchedule(row, next, "Срок обновлён")}
+          onClear={(row) => changeSchedule(row, { start: "", due: "" }, "Срок убран")}
         />
       )}
 
