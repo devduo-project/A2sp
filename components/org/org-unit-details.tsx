@@ -203,9 +203,6 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
             {permissions.includes("history") ? (
               <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "history", unit })}><History data-icon="inline-start" /> История</Button>
             ) : null}
-            {permissions.includes("history") ? (
-              <Button variant="ghost" size="sm" onClick={() => onOpen({ kind: "history", unit: null })}>Вся история</Button>
-            ) : null}
             {can("structure") || can("ckp") || can("heads") ? (
               <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "unit", mode: "edit", unit })}><Pencil data-icon="inline-start" /> Изменить</Button>
             ) : null}

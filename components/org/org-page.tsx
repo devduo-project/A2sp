@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ChevronsDownUp, ChevronsUpDown } from "lucide-react"
+import { ChevronsDownUp, ChevronsUpDown, History } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { archivePosition, archiveUnit, cancelSubstitution, endSubstitution, setEmployeeKey, unassignEmployee } from "@/app/actions/org-structure"
 import { OrgTree } from "@/components/org/org-tree"
@@ -111,7 +111,12 @@ export function OrgPage({ initial }: Props) {
     <div className="org-page">
       <aside className="org-tree-pane" aria-label="Дерево структуры">
         <div className="org-pane-head">
-          <h2>Структура</h2>
+          <div className="org-pane-title">
+            <h2>Структура</h2>
+            {access.permissions.includes("history") ? (
+              <Button variant="ghost" size="icon" aria-label="Вся история структуры" title="Вся история структуры" onClick={() => setDialog({ kind: "history", unit: null })}><History /></Button>
+            ) : null}
+          </div>
           <div className="org-pane-tools">
             <Button variant="ghost" size="icon" aria-label="Развернуть всё" title="Развернуть всё" onClick={() => setExpanded(new Set(index.units.map((item) => item.id)))}><ChevronsUpDown /></Button>
             <Button variant="ghost" size="icon" aria-label="Свернуть всё" title="Свернуть всё" onClick={() => setExpanded(new Set(roots.map((item) => item.id)))}><ChevronsDownUp /></Button>
