@@ -22,9 +22,13 @@ import { buildDirectory, buildIndex } from "@/lib/org/stats"
 import type { OrgAccess, OrgResult, OrgSnapshot } from "@/lib/org/types"
 import "@/components/org/org-page.css"
 
-type Props = { initial: { snapshot: OrgSnapshot; access: OrgAccess } | null }
+type Props = {
+  initial: { snapshot: OrgSnapshot; access: OrgAccess } | null
+  onOpenTasks: (unitId: number) => void
+  onSnapshotChange: (snapshot: OrgSnapshot) => void
+}
 
-export function OrgPage({ initial }: Props) {
+export function OrgPage({ initial, onOpenTasks, onSnapshotChange }: Props) {
   const [snapshot, setSnapshot] = useState<OrgSnapshot | null>(initial?.snapshot ?? null)
   const access = initial?.access
   const index = useMemo(() => (snapshot ? buildIndex(snapshot) : null), [snapshot])
@@ -46,9 +50,10 @@ export function OrgPage({ initial }: Props) {
       return false
     }
     setSnapshot(result.snapshot)
+    onSnapshotChange(result.snapshot)
     if (success) toast.success(success)
     return true
-  }, [])
+  }, [onSnapshotChange])
 
   if (!snapshot || !index || !access) {
     return (
@@ -165,6 +170,7 @@ export function OrgPage({ initial }: Props) {
             permissions={access.permissions}
             onSelectUnit={revealAndSelect}
             onOpen={setDialog}
+            onOpenTasks={onOpenTasks}
             onToggleKey={(employeeId, isKey) => void run(setEmployeeKey(employeeId, isKey), isKey ? "Сотрудник отмечен как ключевой" : "Отметка снята")}
           />
         ) : (

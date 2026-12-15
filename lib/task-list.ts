@@ -229,6 +229,8 @@ export type TaskFilters = {
   context: string
   deadline: DeadlineFilter
   executors: string[]
+  // Org unit (department, leadership position or section); matches tasks whose executor works in it or in any nested unit.
+  unitId: number | null
 }
 
 export const emptyTaskFilters: TaskFilters = {
@@ -238,6 +240,7 @@ export const emptyTaskFilters: TaskFilters = {
   context: "all",
   deadline: { presets: [], range: null },
   executors: [],
+  unitId: null,
 }
 
 export function filterTasks(rows: TaskRow[], filters: TaskFilters, now = Date.now()) {

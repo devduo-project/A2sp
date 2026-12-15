@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import useSWR from "swr"
 import {
   Archive,
@@ -21,7 +21,9 @@ import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
-import { DeadlineFilter, ExecutorFilter } from "@/components/tasks/task-filters"
+import { DeadlineFilter, ExecutorFilter, UnitFilter } from "@/components/tasks/task-filters"
+import { buildTaskScope, unitOptions, unitWithDescendants } from "@/lib/org/task-units"
+import type { OrgSnapshot } from "@/lib/org/types"
 import { TasksBoard } from "@/components/tasks/tasks-board"
 import { TasksGantt } from "@/components/tasks/tasks-gantt"
 import { TaskTitleCell, type TaskRowActions } from "@/components/tasks/task-title-cell"
@@ -121,7 +123,13 @@ export function TasksPage({
   onOpenSystemTask,
   onLeadUpdated,
   onSimulateIntegration,
+  orgSnapshot,
+  initialUnitId = null,
+  onInitialUnitApplied,
 }: {
+  orgSnapshot: OrgSnapshot | null
+  initialUnitId?: number | null
+  onInitialUnitApplied?: () => void
   leads: Lead[]
   systemTasks: QualificationTaskMap
   onOpenLead: (leadId: string) => void
@@ -130,7 +138,12 @@ export function TasksPage({
   onLeadUpdated: (lead: Lead) => void
   onSimulateIntegration: () => void
 }) {
-  const [filters, setFilters] = useState<TaskFilters>(emptyTaskFilters)
+  const [filters, setFilters] = useState<TaskFilters>(() => ({ ...emptyTaskFilters, unitId: initialUnitId }))
+  useEffect(() => {
+    if (initialUnitId !== null) onInitialUnitApplied?.()
+  }, [initialUnitId, onInitialUnitApplied])
+  const scope = useMemo(() => (orgSnapshot ? buildTaskScope(orgSnapshot) : null), [orgSnapshot])
+  const unitChoices = useMemo(() => (scope ? unitOptions(scope.index) : []), [scope])
   const [createOpen, setCreateOpen] = useState(false)
   const [openedKey, setOpenedKey] = useState<number | null>(null)
   const { data: items, error, isLoading, mutate } = useSWR("all-tasks", () => getAllTasks())
@@ -186,7 +199,12 @@ export function TasksPage({
   const archivedRows = useMemo(() => allRows.filter((row) => archivedKeys.includes(row.key)), [allRows, archivedKeys])
   const rows = showArchive ? archivedRows : activeRows
 
-  const visible = useMemo(() => filterTasks(rows, filters), [rows, filters])
+  const visible = useMemo(() => {
+    const matched = filterTasks(rows, filters)
+    if (filters.unitId === null || !scope) return matched
+    const unitIds = unitWithDescendants(scope.index, filters.unitId)
+    return matched.filter((row) => scope.unitIdsOf(row.executor).some((id) => unitIds.has(id)))
+  }, [rows, filters, scope])
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(emptyTaskFilters)
   const update = (patch: Partial<TaskFilters>) => setFilters((current) => ({ ...current, ...patch }))
   const storageLead = leads.find((lead) => !lead.id.startsWith("INT-"))
@@ -336,6 +354,7 @@ export function TasksPage({
           <FilterSelect label="Контекст" value={filters.context} options={contextFilterOptions} onChange={(context) => update({ context })} />
               <DeadlineFilter value={filters.deadline} onChange={(deadline) => update({ deadline })} />
           <ExecutorFilter value={filters.executors} onChange={(executors) => update({ executors })} />
+          {scope && <UnitFilter value={filters.unitId} options={unitChoices} onChange={(unitId) => update({ unitId })} />}
           {hasFilters && <Button type="button" variant="ghost" onClick={() => setFilters(emptyTaskFilters)}><RotateCcw data-icon="inline-start" />Сбросить</Button>}
         </div>
       </div>
