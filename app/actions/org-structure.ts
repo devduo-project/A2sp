@@ -94,22 +94,57 @@ async function createTables() {
     created_at timestamptz NOT NULL DEFAULT now()
   )`)
   await db.execute(sql`CREATE INDEX IF NOT EXISTS org_history_unit_idx ON org_history (unit_id, created_at DESC)`)
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS org_meta (
+    key text PRIMARY KEY,
+    value text NOT NULL
+  )`)
 }
 
-async function seedApprovedStructure() {
+// Bump when seed.ts changes: the structure is reconciled once per version, so later manual edits are never overwritten.
+const STRUCTURE_VERSION = "2"
+
+// Brings the stored structure in line with seed.ts without deleting anything:
+// missing units are added, an empty CKP is filled, a changed number is updated, positions and employees are untouched.
+async function syncApprovedStructure() {
   await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(724001)`)
-    const [row] = await tx.select({ total: sql<number>`count(*)::int` }).from(orgUnits)
-    if (row.total > 0) return
+    const marker = await tx.execute(sql`SELECT value FROM org_meta WHERE key = 'structure_version'`)
+    if (marker.rows[0]?.value === STRUCTURE_VERSION) return
+
+    const actor: OrgActor = { name: "Система", permissions: new Set(allOrgPermissions), canView: true }
+    const normalize = (text: string) => text.trim().toLowerCase().replaceAll("ё", "е")
+    const stored = await tx.select().from(orgUnits)
+    let [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${orgUnits.sortOrder}), -1) + 1` }).from(orgUnits)
     const ids = new Map<string, number>()
-    let order = 0
+
     for (const item of approvedStructure) {
-      const [created] = await tx
-        .insert(orgUnits)
-        .values({ name: item.name, number: item.number ?? null, type: item.type, parentId: item.parent ? ids.get(item.parent)! : null, sortOrder: order++ })
-        .returning({ id: orgUnits.id })
-      ids.set(item.key, created.id)
+      const parentId = item.parent ? ids.get(item.parent)! : null
+      const found = stored.find((unit) =>
+        unit.parentId === parentId && (item.type === "company" ? unit.type === "company" : normalize(unit.name) === normalize(item.name)),
+      )
+      if (!found) {
+        const [created] = await tx
+          .insert(orgUnits)
+          .values({ name: item.name, number: item.number ?? null, type: item.type, parentId, ckp: item.ckp ?? null, sortOrder: next++ })
+          .returning()
+        stored.push(created)
+        ids.set(item.key, created.id)
+        continue
+      }
+      ids.set(item.key, found.id)
+      if (found.status !== "active") continue
+
+      const changes: Partial<typeof orgUnits.$inferInsert> = {}
+      if (item.number && found.number !== item.number) changes.number = item.number
+      if (item.ckp && !found.ckp?.trim()) changes.ckp = item.ckp
+      if (Object.keys(changes).length === 0) continue
+      await tx.update(orgUnits).set({ ...changes, updatedAt: new Date() }).where(eq(orgUnits.id, found.id))
+      if (changes.number) {
+        await log(tx, actor, { objectType: "unit", objectId: found.id, unitId: found.id, eventType: "unit_number_changed", oldValue: found.number, newValue: changes.number, comment: "Обновление утверждённой структуры" })
+      }
     }
+
+    await tx.execute(sql`INSERT INTO org_meta (key, value) VALUES ('structure_version', ${STRUCTURE_VERSION}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
   })
 }
 
@@ -207,7 +242,7 @@ function ensureOrg() {
       if (code !== "23505" && code !== "42P07") throw error
       await createTables()
     })
-    .then(seedApprovedStructure)
+    .then(syncApprovedStructure)
     .then(syncAllLeadership)
     .catch((error) => {
       ready = undefined
