@@ -11,6 +11,8 @@ export type TaskRow = {
   title: string
   description: string
   dueDate: string
+  // Set only when the start was placed explicitly (Gantt); otherwise the bar starts at the creation day.
+  startDate?: string
   createdAt: string
   executor: string
   creator: string
