@@ -4,7 +4,7 @@ import { Fragment } from "react"
 import { Building2, ChevronRight, Crown, Folder, Gavel, Landmark, Layers, LayoutGrid, Repeat2, Users, Wrench, Briefcase, Building } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { isSubstitutionLive, substitutionStatus, unitStats, type OrgIndex } from "@/lib/org/stats"
-import { unitTypeLabel, type OrgSnapshot, type OrgUnit } from "@/lib/org/types"
+import { isLeadershipType, unitTypeLabel, type OrgSnapshot, type OrgUnit } from "@/lib/org/types"
 
 const typeIcons: Record<string, typeof Folder> = {
   company: Building2,
@@ -47,7 +47,8 @@ export function OrgTree(props: Props) {
 function TreeNode({ unit, depth, ...props }: Props & { unit: OrgUnit; depth: number }) {
   const { index, snapshot, expanded, selectedUnitId, selectedPositionId } = props
   const children = index.childrenByUnit.get(unit.id) ?? []
-  const positions = index.positionsByUnit.get(unit.id) ?? []
+  // The position of a leadership node is shown only in the node's card, never as a separate tree row.
+  const positions = isLeadershipType(unit.type) ? [] : index.positionsByUnit.get(unit.id) ?? []
   const hasContent = children.length + positions.length > 0
   const isOpen = expanded.has(unit.id)
   const stats = unitStats(index, unit.id)
