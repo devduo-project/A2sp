@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Checkbox } from "@/components/ui/checkbox"
+import { EmployeeAvatar } from "@/components/org/employee-avatar"
+import { EmployeePicker } from "@/components/org/employee-picker"
 import { getOrgHistory, saveSubstitution, saveUnit } from "@/app/actions/org-structure"
 import {
   buildIndex,
@@ -181,40 +182,39 @@ export function UnitDialog({ mode, unit, parentId, snapshot, index, permissions,
   )
 }
 
-export function SubstitutionDialog({ unit, substitution, initialPositionId, snapshot, index, run, onClose }: Omit<BaseProps, "permissions"> & { unit: OrgUnit; substitution?: OrgSubstitution; initialPositionId?: number }) {
-  const positions = (index.positionsByUnit.get(unit.id) ?? []).filter((position) => (index.activeByPosition.get(position.id) ?? []).length > 0)
-  const [positionId, setPositionId] = useState(String(substitution?.positionId ?? initialPositionId ?? ""))
-  const [substitutedId, setSubstitutedId] = useState(String(substitution?.substitutedEmployeeId ?? ""))
-  const [substituteId, setSubstituteId] = useState(String(substitution?.substituteEmployeeId ?? ""))
+export function SubstitutionDialog({ unit, substitution, snapshot, index, run, onClose, photos }: Omit<BaseProps, "permissions"> & { unit: OrgUnit; substitution?: OrgSubstitution; photos?: Record<number, number | null> }) {
+  const substitutedId = substitution?.substitutedEmployeeId ?? unit.headEmployeeId
+  const substituted = substitutedId !== null && substitutedId !== undefined ? index.employeeById.get(substitutedId) : undefined
+  const [substituteId, setSubstituteId] = useState<number | null>(substitution?.substituteEmployeeId ?? null)
   const [startDate, setStartDate] = useState(substitution?.startDate ?? snapshot.today)
   const [endDate, setEndDate] = useState(substitution?.endDate ?? snapshot.today)
   const [basis, setBasis] = useState(substitution?.basis ?? "")
   const [comment, setComment] = useState(substitution?.comment ?? "")
   const [busy, setBusy] = useState(false)
 
-  const holders = (index.activeByPosition.get(Number(positionId)) ?? []).map((item) => index.employeeById.get(item.employeeId)!).filter(Boolean)
-  const effectiveSubstituted = substitutedId || (holders.length === 1 ? String(holders[0].id) : "")
-  const candidates = employeeOptions(snapshot, new Set(effectiveSubstituted ? [Number(effectiveSubstituted)] : []))
+  const candidates = employeeOptions(snapshot, new Set(substituted ? [substituted.id] : []))
   const datesInvalid = !startDate || !endDate || endDate < startDate
+  const ready = Boolean(substituted && substituteId !== null && !datesInvalid)
 
   const conflicts = useMemo(() => {
-    if (!positionId || !effectiveSubstituted || !substituteId || datesInvalid) return []
+    if (!substituted || substituteId === null || datesInvalid) return []
     return findSubstitutionConflicts(
       snapshot.substitutions,
-      { id: substitution?.id ?? 0, positionId: Number(positionId), substitutedEmployeeId: Number(effectiveSubstituted), substituteEmployeeId: Number(substituteId), startDate, endDate },
+      { id: substitution?.id ?? 0, unitId: unit.id, substitutedEmployeeId: substituted.id, substituteEmployeeId: substituteId, startDate, endDate },
       snapshot.today,
     )
-  }, [snapshot, substitution?.id, positionId, effectiveSubstituted, substituteId, startDate, endDate, datesInvalid])
+  }, [snapshot, substitution?.id, unit.id, substituted, substituteId, startDate, endDate, datesInvalid])
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
+    if (!substituted || substituteId === null) return
     setBusy(true)
     const ok = await run(
       saveSubstitution({
         id: substitution?.id,
-        positionId: Number(positionId),
-        substitutedEmployeeId: Number(effectiveSubstituted),
-        substituteEmployeeId: Number(substituteId),
+        unitId: unit.id,
+        substitutedEmployeeId: substituted.id,
+        substituteEmployeeId: substituteId,
         startDate,
         endDate,
         basis,
@@ -227,34 +227,40 @@ export function SubstitutionDialog({ unit, substitution, initialPositionId, snap
   }
 
   return (
-    <Shell title={substitution ? "Изменение замещения" : "Новое замещение"} description={unit.name} onClose={onClose}>
+    <Shell title={substitution ? "Изменение замещения" : "Оформить замещение"} description={unit.name} onClose={onClose}>
       <form className="org-form" onSubmit={submit}>
-        {positions.length === 0 ? <p className="org-note org-note-warn">В этом подразделении нет должностей с назначенными сотрудниками, замещать некого.</p> : null}
-        <Field label="Замещаемая должность">
-          <Select value={positionId} onValueChange={(value) => { setPositionId(value); setSubstitutedId("") }}>
-            <SelectTrigger><SelectValue placeholder="Выберите должность" /></SelectTrigger>
-            <SelectContent>{positions.map((position) => <SelectItem key={position.id} value={String(position.id)}>{position.name}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        <Field label="Замещаемый сотрудник">
-          <Select value={effectiveSubstituted} onValueChange={setSubstitutedId} disabled={!positionId}>
-            <SelectTrigger><SelectValue placeholder="Выберите сотрудника" /></SelectTrigger>
-            <SelectContent>{holders.map((employee) => <SelectItem key={employee.id} value={String(employee.id)}>{employee.fullName}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        <Field label="Замещающий сотрудник">
-          <Select value={substituteId} onValueChange={setSubstituteId}>
-            <SelectTrigger><SelectValue placeholder="Выберите сотрудника" /></SelectTrigger>
-            <SelectContent>{candidates.map((employee) => <SelectItem key={employee.id} value={String(employee.id)}>{employee.fullName}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
+        {!substituted ? <p className="org-note org-note-warn">У этой единицы не назначен руководитель, замещать некого.</p> : null}
+        <div className="org-field">
+          <span className="org-field-label">Кого замещают</span>
+          <div className="org-readonly-person">
+            {substituted ? (
+              <>
+                <EmployeeAvatar employeeId={substituted.id} fullName={substituted.fullName} photoVersion={photos?.[substituted.id]} size="xs" />
+                <span>{substituted.fullName}</span>
+                <span className="org-muted org-small">руководитель · {unit.name}</span>
+              </>
+            ) : <span className="org-muted">Руководитель не назначен</span>}
+          </div>
+        </div>
+        <div className="org-field">
+          <span className="org-field-label">Кто замещает</span>
+          <EmployeePicker employees={candidates} value={substituteId} onChange={setSubstituteId} photos={photos} ariaLabel="Кто замещает" />
+        </div>
         <div className="org-form-row">
           <Field label="Начало"><Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></Field>
           <Field label="Окончание"><Input type="date" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)} required /></Field>
         </div>
         {startDate && endDate && endDate < startDate ? <p className="org-note org-note-warn">Дата окончания не может быть раньше даты начала.</p> : null}
-        <Field label="Основание"><Input value={basis} onChange={(event) => setBasis(event.target.value)} maxLength={500} placeholder="Например, приказ или отпуск" /></Field>
-        <Field label="Комментарий"><Textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={2} maxLength={1000} /></Field>
+        <Field label="Основание">
+          <Input value={basis} onChange={(event) => setBasis(event.target.value)} maxLength={500} placeholder="Например, отпуск" list="org-substitution-basis" />
+          <datalist id="org-substitution-basis">
+            <option value="Отпуск" />
+            <option value="Командировка" />
+            <option value="Больничный" />
+            <option value="Приказ" />
+          </datalist>
+        </Field>
+        <Field label="Комментарий (необязательно)"><Textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={2} maxLength={1000} /></Field>
         {conflicts.length ? (
           <div className="org-note org-note-warn">
             <strong>Возможное пересечение</strong>
@@ -262,8 +268,8 @@ export function SubstitutionDialog({ unit, substitution, initialPositionId, snap
             <span>Правила пересекающихся замещений не утверждены, поэтому сохранение не блокируется.</span>
           </div>
         ) : null}
-        <p className="org-note">Замещение не меняет постоянное назначение, не освобождает должность и не передаёт права доступа.</p>
-        <Footer busy={busy} onClose={onClose} submitLabel={substitution ? "Сохранить" : "Оформить"} disabled={!positionId || !effectiveSubstituted || !substituteId || datesInvalid} />
+        <p className="org-note">Замещение не меняет постоянное назначение руководителя и не передаёт права доступа.</p>
+        <Footer busy={busy} onClose={onClose} submitLabel={substitution ? "Сохранить" : "Оформить"} disabled={!ready} />
       </form>
     </Shell>
   )
