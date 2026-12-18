@@ -70,7 +70,11 @@
 .org-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .org-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; background: var(--org-soft); }
 .org-stat-value { font-size: 22px; font-weight: 700; letter-spacing: -.03em; }
-.org-stat-label { font-size: 12px; font-weight: 600; }
+.org-stat-label { font-size: 13px; font-weight: 700; }
+.org-stat-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.org-stat-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.org-stat-row dt { color: var(--muted-foreground); font-size: 12px; }
+.org-stat-row dd { margin: 0; }
 .org-stat-sub { color: var(--muted-foreground); font-size: 11px; }
 
 .org-people, .org-positions, .org-children, .org-subs, .org-holders, .org-plain-list { margin: 0; padding: 0; list-style: none; }

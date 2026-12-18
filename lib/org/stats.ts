@@ -49,12 +49,17 @@ export function buildIndex(snapshot: OrgSnapshot) {
   const employeeById = new Map(snapshot.employees.map((employee) => [employee.id, employee]))
   const activeByPosition = new Map<number, OrgAssignment[]>()
   const activeByEmployee = new Map<number, OrgAssignment[]>()
+  const employeeIdsByPosition = new Map<number, Set<number>>()
   for (const assignment of snapshot.assignments) {
-    if (!isAssignmentActive(assignment) || !positionById.has(assignment.positionId)) continue
+    if (!positionById.has(assignment.positionId)) continue
+    const ever = employeeIdsByPosition.get(assignment.positionId) ?? new Set<number>()
+    ever.add(assignment.employeeId)
+    employeeIdsByPosition.set(assignment.positionId, ever)
+    if (!isAssignmentActive(assignment)) continue
     activeByPosition.set(assignment.positionId, [...(activeByPosition.get(assignment.positionId) ?? []), assignment])
     activeByEmployee.set(assignment.employeeId, [...(activeByEmployee.get(assignment.employeeId) ?? []), assignment])
   }
-  return { units, unitById, childrenByUnit, positions, positionById, positionsByUnit, employeeById, activeByPosition, activeByEmployee }
+  return { units, unitById, childrenByUnit, positions, positionById, positionsByUnit, employeeById, activeByPosition, activeByEmployee, employeeIdsByPosition }
 }
 
 // The single position of a leadership node: the one named after the node, otherwise the first one.
@@ -84,6 +89,8 @@ export type UnitStats = {
   directVacancies: number
   totalVacancies: number
   plannedHeadcount: number | null
+  dismissedEmployees: number
+  totalPositions: number
   childCount: number
   descendantCount: number
 }
@@ -125,7 +132,20 @@ export function unitStats(index: OrgIndex, unitId: number): UnitStats {
     hasPlanned ||= part.hasPlanned
   }
   const total = new Set([...own.employees, ...nestedEmployees])
+  const dismissed = new Set<number>()
+  let totalPositions = 0
+  for (const id of [unitId, ...nestedIds]) {
+    const positions = index.positionsByUnit.get(id) ?? []
+    totalPositions += positions.length
+    for (const position of positions) {
+      for (const employeeId of index.employeeIdsByPosition.get(position.id) ?? []) {
+        if (index.employeeById.get(employeeId)?.status === "inactive") dismissed.add(employeeId)
+      }
+    }
+  }
   return {
+    dismissedEmployees: dismissed.size,
+    totalPositions,
     directPositions: (index.positionsByUnit.get(unitId) ?? []).length,
     directAssignments: own.assignments,
     directEmployees: own.employees.size,
