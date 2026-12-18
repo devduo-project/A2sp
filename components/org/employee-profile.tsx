@@ -1,7 +1,7 @@
 "use client"
 
 import { useId, useState } from "react"
-import { ArrowLeft, Bell } from "lucide-react"
+import { ArrowLeft, Bell, Construction } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -16,13 +16,16 @@ import type { OrgEmployee, OrgSnapshot } from "@/lib/org/types"
 import type { EmployeeProfile as EmployeeProfileData, ProfileResult } from "@/lib/org/profile"
 import "@/components/org/employee-profile.css"
 
-type TabId = "profile" | "tasks" | "calendar" | "notifications"
+type TabId = "profile" | "tasks" | "calendar" | "notifications" | "plan" | "stats" | "payroll"
 
 const tabs: { id: TabId; label: string }[] = [
   { id: "profile", label: "Профиль" },
   { id: "tasks", label: "Задачи" },
   { id: "calendar", label: "Календарь" },
   { id: "notifications", label: "Уведомления" },
+  { id: "plan", label: "План" },
+  { id: "stats", label: "Статистика" },
+  { id: "payroll", label: "Зарплата и отпуск" },
 ]
 
 type Props = {
@@ -110,11 +113,16 @@ export function EmployeeProfile({ employee, profile, snapshot, index, canEdit, r
           <EmployeeProfileTasks fullName={employee.fullName} onOpenTask={onOpenTask} />
         ) : tab === "calendar" ? (
           <EmployeeProfileCalendar fullName={employee.fullName} onOpenTask={onOpenTask} />
-        ) : (
+        ) : tab === "notifications" ? (
           <div className="emp-empty">
             <span className="org-placeholder-icon"><Bell aria-hidden /></span>
             <h3>Уведомлений пока нет</h3>
             <p className="org-muted">Здесь появятся уведомления сотрудника о задачах и изменениях в структуре.</p>
+          </div>
+        ) : (
+          <div className="emp-empty">
+            <span className="org-placeholder-icon"><Construction aria-hidden /></span>
+            <h3>Раздел в разработке</h3>
           </div>
         )}
       </div>
