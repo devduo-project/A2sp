@@ -3,6 +3,7 @@
 import { Fragment } from "react"
 import { Building2, ChevronRight, Crown, Folder, Gavel, Landmark, Layers, LayoutGrid, Repeat2, Users, Wrench, Briefcase, Building } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { EmployeeAvatar } from "@/components/org/employee-avatar"
 import { isSubstitutionLive, substitutionStatus, unitStats, type OrgIndex } from "@/lib/org/stats"
 import { isLeadershipType, unitTypeLabel, type OrgSnapshot, type OrgUnit } from "@/lib/org/types"
 
@@ -30,6 +31,7 @@ type Props = {
   expanded: Set<number>
   selectedUnitId: number | null
   selectedPositionId: number | null
+  photos: Record<number, number | null>
   onToggle: (unitId: number) => void
   onSelectUnit: (unitId: number) => void
   onSelectPosition: (unitId: number, positionId: number) => void
@@ -53,6 +55,8 @@ function TreeNode({ unit, depth, ...props }: Props & { unit: OrgUnit; depth: num
   const isOpen = expanded.has(unit.id)
   const stats = unitStats(index, unit.id)
   const isSelected = selectedUnitId === unit.id && selectedPositionId === null
+  const head = unit.headEmployeeId !== null ? index.employeeById.get(unit.headEmployeeId) : undefined
+  const liveSubstitution = snapshot.substitutions.some((item) => item.unitId === unit.id && substitutionStatus(item, snapshot.today) === "active")
 
   return (
     <li role="treeitem" aria-expanded={hasContent ? isOpen : undefined} aria-selected={isSelected}>
@@ -62,8 +66,19 @@ function TreeNode({ unit, depth, ...props }: Props & { unit: OrgUnit; depth: num
         </button>
         <button type="button" className="org-tree-label" onClick={() => props.onSelectUnit(unit.id)} title={unitTypeLabel(unit.type)}>
           <TypeIcon type={unit.type} className={cn("org-tree-icon", `type-${unit.type}`)} />
-          {unit.number ? <span className="org-tree-number">{unit.number}</span> : null}
-          <span className="org-tree-name">{unit.name}</span>
+          <span className="org-tree-text">
+            <span className="org-tree-title">
+              {unit.number ? <span className="org-tree-number">{unit.number}</span> : null}
+              <span className="org-tree-name">{unit.name}</span>
+            </span>
+            {head && !isLeadershipType(unit.type) ? (
+              <span className="org-tree-leader">
+                <EmployeeAvatar employeeId={head.id} fullName={head.fullName} photoVersion={props.photos[head.id]} size="xs" />
+                <span className="org-tree-leader-name">{head.fullName}</span>
+                {liveSubstitution ? <Repeat2 className="org-tree-sub" aria-label="Руководителя замещают" /> : null}
+              </span>
+            ) : null}
+          </span>
         </button>
         {stats.totalVacancies > 0 ? <span className="org-tree-vacant" title="Незанятых должностей">{stats.totalVacancies}</span> : null}
       </div>

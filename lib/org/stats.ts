@@ -168,7 +168,7 @@ export function unitPath(index: OrgIndex, unitId: number) {
 // Overlap is only reported, never blocked: the rules for concurrent substitutions are not approved yet.
 export function findSubstitutionConflicts(
   existing: OrgSubstitution[],
-  candidate: Pick<OrgSubstitution, "id" | "substitutedEmployeeId" | "substituteEmployeeId" | "positionId" | "startDate" | "endDate">,
+  candidate: Pick<OrgSubstitution, "id" | "substitutedEmployeeId" | "substituteEmployeeId" | "unitId" | "startDate" | "endDate">,
   today: string,
 ) {
   const reasons: string[] = []
@@ -176,8 +176,8 @@ export function findSubstitutionConflicts(
     if (other.id === candidate.id) continue
     if (!isSubstitutionLive(substitutionStatus(other, today))) continue
     if (other.startDate > candidate.endDate || other.endDate < candidate.startDate) continue
-    if (other.positionId === candidate.positionId) reasons.push("На эту должность уже оформлено замещение в пересекающийся период")
-    else if (other.substituteEmployeeId === candidate.substituteEmployeeId) reasons.push("Замещающий сотрудник уже замещает другую должность в этот период")
+    if (other.unitId === candidate.unitId && other.substitutedEmployeeId === candidate.substitutedEmployeeId) reasons.push("Руководитель уже замещается в пересекающийся период")
+    else if (other.substituteEmployeeId === candidate.substituteEmployeeId) reasons.push("Замещающий сотрудник уже замещает другого руководителя в этот период")
     else if (other.substitutedEmployeeId === candidate.substituteEmployeeId) reasons.push("Замещающий сотрудник сам замещается в этот период")
     else if (other.substituteEmployeeId === candidate.substitutedEmployeeId) reasons.push("Замещаемый сотрудник сам замещает другого в этот период")
   }

@@ -225,3 +225,25 @@
 .org-chips button { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
 .org-chips button:hover { background: oklch(0 0 0 / .08); }
 .org-chips button svg { width: 14px; height: 14px; }
+
+/* Tree leader line */
+.org-tree-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.org-tree-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.org-tree-leader { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted-foreground); font-size: 11px; font-weight: 500; }
+.org-tree-row.is-selected .org-tree-leader { color: inherit; opacity: .85; }
+.org-tree-leader-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-tree-label { align-items: flex-start; }
+.org-tree-icon { margin-top: 2px; }
+
+/* Employee picker and read-only person */
+.org-picker { display: flex; align-items: center; gap: 4px; }
+.org-picker-trigger { flex: 1; justify-content: space-between; min-width: 0; font-weight: 400; }
+.org-picker-value { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.org-picker-popover { width: var(--radix-popover-trigger-width); min-width: 260px; padding: 0; }
+.org-readonly-person { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--org-soft); font-size: 14px; }
+
+/* Deputy and acting substitute */
+.org-deputy-label { padding: 1px 8px; border-radius: 999px; background: var(--org-soft); color: var(--muted-foreground); font-size: 11px; font-weight: 700; }
+.org-substitute-card { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--org-sub-soft); color: var(--org-sub); }
+.org-substitute-card > svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+.org-substitute-card .org-deputy-label { background: transparent; color: var(--org-sub); }

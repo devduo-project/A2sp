@@ -71,6 +71,8 @@ export const orgUnits = pgTable("org_units", {
   parentId: integer("parent_id"),
   ckp: text("ckp"),
   headEmployeeId: integer("head_employee_id"),
+  // Optional: any employee may be a deputy regardless of their own position.
+  deputyEmployeeId: integer("deputy_employee_id"),
   status: text("status").notNull().default("active"),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -113,7 +115,8 @@ export const orgSubstitutions = pgTable("org_substitutions", {
   id: serial("id").primaryKey(),
   substitutedEmployeeId: integer("substituted_employee_id").notNull(),
   substituteEmployeeId: integer("substitute_employee_id").notNull(),
-  positionId: integer("position_id").notNull(),
+  // Null when the substituted manager has no position in the unit (the manager is set on the unit itself).
+  positionId: integer("position_id"),
   unitId: integer("unit_id").notNull(),
   startDate: date("start_date", { mode: "string" }).notNull(),
   endDate: date("end_date", { mode: "string" }).notNull(),

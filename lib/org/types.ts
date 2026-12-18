@@ -35,6 +35,7 @@ export type OrgUnit = {
   parentId: number | null
   ckp: string | null
   headEmployeeId: number | null
+  deputyEmployeeId: number | null
   status: "active" | "archived"
   sortOrder: number
 }
@@ -78,7 +79,7 @@ export type OrgSubstitution = {
   id: number
   substitutedEmployeeId: number
   substituteEmployeeId: number
-  positionId: number
+  positionId: number | null
   unitId: number
   startDate: string
   endDate: string
@@ -122,6 +123,7 @@ export const historyEventLabels: Record<string, string> = {
   unit_archived: "Единица архивирована",
   ckp_changed: "Изменён ЦКП",
   head_changed: "Изменён руководитель",
+  deputy_changed: "Изменён заместитель",
   position_created: "Создана должность",
   position_renamed: "Изменено название должности",
   position_headcount_changed: "Изменено количество штатных позиций",

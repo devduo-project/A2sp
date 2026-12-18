@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { TypeIcon } from "@/components/org/org-tree"
 import { EmployeeAvatar } from "@/components/org/employee-avatar"
+import { OrgUnitBasicInfo } from "@/components/org/org-unit-basic-info"
+import type { RunAction } from "@/components/org/org-dialogs"
 import { formatDate, isSubstitutionLive, leadershipPosition, positionVacancies, substitutionStatus, unitPath, unitStats, type OrgIndex, type UnitStats } from "@/lib/org/stats"
 import {
   isLeadershipType,
@@ -44,6 +46,7 @@ type Props = {
   onToggleKey: (employeeId: number, isKey: boolean) => void
   onOpenTasks: (unitId: number) => void
   photos: Record<number, number | null>
+  run: RunAction
 }
 
 function Block({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
@@ -76,23 +79,18 @@ function StatsPanel({ stats }: { stats: UnitStats }) {
       <button type="button" className="org-stats-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)}>
         <span className="org-stats-title">Количественные показатели</span>
         <span className="org-stats-summary" aria-hidden={open}>
-          <span><b>{stats.totalEmployees}</b> сотр.</span>
-          <span><b>{stats.totalAssignments}</b> назнач.</span>
-          <span><b>{stats.totalVacancies}</b> вакантно</span>
           <span><b>{stats.childCount}</b> подразд.</span>
+          <span><b>{stats.totalEmployees}</b> сотр.</span>
         </span>
         <ChevronDown className="org-stats-chevron" aria-hidden />
       </button>
       <div id={panelId} className="org-stats-body" aria-hidden={!open} inert={!open}>
         <div className="org-stats-inner">
           <div className="org-stats">
+            <Stat label="Вложенных подразделений" value={stats.childCount} sub={stats.descendantCount !== stats.childCount ? `всего на всех уровнях ${stats.descendantCount}` : undefined} />
             <Stat label="Сотрудников" value={stats.totalEmployees} sub={`в единице ${stats.directEmployees} · во вложенных ${stats.nestedEmployees}`} />
-            <Stat label="Назначений" value={stats.totalAssignments} sub={`в единице ${stats.directAssignments}`} />
-            <Stat label="Незанятых должностей" value={stats.totalVacancies} sub={`в единице ${stats.directVacancies}`} />
-            <Stat label="Вложенных подразделений" value={stats.childCount} sub={stats.descendantCount !== stats.childCount ? `всего ${stats.descendantCount}` : undefined} />
-            <Stat label="Штатных позиций" value={stats.plannedHeadcount ?? "Не задано"} />
           </div>
-          <p className="org-muted org-small">Один сотрудник считается один раз, даже если назначен на несколько должностей. Незанятые должности в численность не входят.</p>
+          <p className="org-muted org-small">Один сотрудник считается один раз, даже если назначен на несколько должностей.</p>
         </div>
       </div>
     </section>
@@ -103,7 +101,7 @@ function StatusPill({ assigned }: { assigned: boolean }) {
   return <span className={cn("org-status", assigned ? "is-assigned" : "is-vacant")}>{assigned ? "Сотрудник назначен" : "Сотрудник не назначен"}</span>
 }
 
-export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permissions, onSelectUnit, onOpen, onToggleKey, onOpenTasks, photos }: Props) {
+export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permissions, onSelectUnit, onOpen, onToggleKey, onOpenTasks, photos, run }: Props) {
   const [showClosed, setShowClosed] = useState(false)
   const can = (permission: OrgPermission) => permissions.includes(permission)
   const stats = unitStats(index, unit.id)
@@ -202,9 +200,6 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
             <TypeIcon type={unit.type} className={cn("org-title-icon", `type-${unit.type}`)} />
             <h2>{unit.number ? `${unit.number}. ` : ""}{unit.name}</h2>
             {leadership ? <span className="org-leader-badge">Руководящая позиция</span> : null}
-            {can("structure") || can("ckp") || can("heads") ? (
-              <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "unit", mode: "edit", unit })}><Pencil data-icon="inline-start" /> Изменить</Button>
-            ) : null}
           </div>
           <div className="org-title-actions">
             {permissions.includes("history") ? (
@@ -216,24 +211,23 @@ export function OrgUnitDetails({ snapshot, index, unit, focusPositionId, permiss
         <StatsPanel key={unit.id} stats={stats} />
       </header>
 
-      <Block title="Основная информация">
-        <dl className="org-info">
-          <div><dt>Название</dt><dd>{unit.name}</dd></div>
-          <div><dt>Тип</dt><dd>{unitTypeLabel(unit.type)}</dd></div>
-          <div><dt>Номер</dt><dd>{unit.number ?? <span className="org-muted">Не предусмотрен</span>}</dd></div>
-          <div>
-            <dt>Родительское подразделение</dt>
-            <dd>{parent ? <button type="button" className="org-link" onClick={() => onSelectUnit(parent.id)}>{parent.number ? `${parent.number}. ` : ""}{parent.name}</button> : <span className="org-muted">Верхний уровень</span>}</dd>
-          </div>
-          <div>
-            <dt>Руководитель</dt>
-            <dd>{head ? employeeButton(head.id) : <span className="org-muted">Руководитель не назначен</span>}</dd>
-          </div>
-          <div className="org-info-wide">
-            <dt>ЦКП</dt>
-            <dd>{unit.ckp ? <p className="org-ckp">{unit.ckp}</p> : <span className="org-muted">ЦКП не заполнен (ожидает утверждённой формулировки)</span>}</dd>
-          </div>
-        </dl>
+      <OrgUnitBasicInfo
+        key={`${unit.id}-${unit.name}-${unit.number}-${unit.headEmployeeId}-${unit.deputyEmployeeId}`}
+        unit={unit}
+        parent={parent}
+        employees={snapshot.employees.filter((employee) => employee.status === "active")}
+        employeeById={index.employeeById}
+        activeSubstitution={unitSubstitutions.find(({ item, status }) => status === "active" && head && item.substitutedEmployeeId === head.id)?.item}
+        permissions={permissions}
+        photos={photos}
+        run={run}
+        onSelectUnit={onSelectUnit}
+        onOpenEmployee={(employeeId) => onOpen({ kind: "employeeCard", employeeId })}
+        onSubstitute={() => onOpen({ kind: "substitution", unit })}
+      />
+
+      <Block title="ЦКП">
+        {unit.ckp ? <p className="org-ckp">{unit.ckp}</p> : <span className="org-muted">ЦКП не заполнен (ожидает утверждённой формулировки)</span>}
       </Block>
 
       {leadership ? (

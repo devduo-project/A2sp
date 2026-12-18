@@ -81,6 +81,8 @@ async function createTables() {
     updated_by text NOT NULL DEFAULT '',
     updated_at timestamptz NOT NULL DEFAULT now()
   )`)
+  await db.execute(sql`ALTER TABLE org_units ADD COLUMN IF NOT EXISTS deputy_employee_id integer`)
+  await db.execute(sql`ALTER TABLE org_substitutions ALTER COLUMN position_id DROP NOT NULL`)
   await db.execute(sql`CREATE TABLE IF NOT EXISTS org_history (
     id serial PRIMARY KEY,
     object_type text NOT NULL,
@@ -273,6 +275,7 @@ async function loadSnapshot(executor: Executor): Promise<OrgSnapshot> {
       parentId: row.parentId,
       ckp: row.ckp,
       headEmployeeId: row.headEmployeeId,
+      deputyEmployeeId: row.deputyEmployeeId,
       status: row.status === "archived" ? "archived" : "active",
       sortOrder: row.sortOrder,
     })),
@@ -449,6 +452,13 @@ export async function saveUnit(input: UnitInput): Promise<OrgResult> {
     if (changes.ckp) requirePermission(actor, "ckp")
     if (changes.head) requirePermission(actor, "heads")
     if (!changes.structure && !changes.ckp && !changes.head) return
+    if (changes.head) {
+      if (headEmployeeId !== null && headEmployeeId === existing.deputyEmployeeId) throw new OrgError("Этот сотрудник назначен заместителем. Сначала снимите заместителя")
+      if (existing.headEmployeeId !== null) {
+        const related = (await tx.select().from(orgSubstitutions).where(and(eq(orgSubstitutions.unitId, existing.id), eq(orgSubstitutions.substitutedEmployeeId, existing.headEmployeeId)))).map(toSubstitution)
+        if (related.some((item) => isSubstitutionLive(substitutionStatus(item, todayInCompanyZone())))) throw new OrgError("У руководителя оформлено замещение. Сначала завершите или отмените его")
+      }
+    }
 
     await tx.update(orgUnits).set({ name, number, type, parentId, ckp, headEmployeeId, updatedAt: new Date() }).where(eq(orgUnits.id, existing.id))
     const event = (eventType: string, oldValue: string | null, newValue: string | null) =>
@@ -720,11 +730,28 @@ export async function setLeadershipEmployee(input: { unitId: number; employeeId?
   })
 }
 
+export async function setUnitDeputy(unitId: number, employeeId: number | null, comment?: string): Promise<OrgResult> {
+  return mutate(async (tx, actor) => {
+    requirePermission(actor, "heads")
+    const unit = await activeUnit(tx, unitId)
+    const next = idOrNull(employeeId)
+    if (next !== null) {
+      const employee = await employeeName(tx, next)
+      if (employee.status !== "active") throw new OrgError("Сотрудник неактивен")
+      if (unit.headEmployeeId === next) throw new OrgError("Руководитель не может быть своим заместителем")
+    }
+    if (next === unit.deputyEmployeeId) return
+    const nameOf = async (id: number | null) => (id === null ? null : (await employeeName(tx, id)).fullName)
+    await tx.update(orgUnits).set({ deputyEmployeeId: next, updatedAt: new Date() }).where(eq(orgUnits.id, unit.id))
+    await log(tx, actor, { objectType: "unit", objectId: unit.id, unitId: unit.id, eventType: "deputy_changed", oldValue: await nameOf(unit.deputyEmployeeId), newValue: await nameOf(next), comment: str(comment, 500) })
+  })
+}
+
 export type SubstitutionInput = {
   id?: number
   substitutedEmployeeId: number
   substituteEmployeeId: number
-  positionId: number
+  unitId: number
   startDate: string
   endDate: string
   basis: string
@@ -740,20 +767,24 @@ export async function saveSubstitution(input: SubstitutionInput): Promise<OrgRes
     const substituted = await employeeName(tx, input.substitutedEmployeeId)
     const substitute = await employeeName(tx, input.substituteEmployeeId)
     if (substitute.status !== "active") throw new OrgError("Замещающий сотрудник неактивен")
-    const [position] = await tx.select().from(orgPositions).where(eq(orgPositions.id, input.positionId)).limit(1)
-    if (!position || position.status !== "active") throw new OrgError("Должность не найдена")
-    const unit = await activeUnit(tx, position.unitId)
-    const holders = await tx.select().from(orgAssignments).where(and(eq(orgAssignments.positionId, position.id), eq(orgAssignments.employeeId, substituted.id), sql`${orgAssignments.endedAt} IS NULL`))
-    if (!holders.length) throw new OrgError("Замещаемый сотрудник не назначен на эту должность")
+    const unit = await activeUnit(tx, input.unitId)
+    // A formal substitution covers the manager of a unit; the manager is whoever the unit head field points to.
+    if (unit.headEmployeeId === null || unit.headEmployeeId !== substituted.id) throw new OrgError("Формальное замещение оформляется только для руководителя подразделения")
+    const unitPositions = await tx.select().from(orgPositions).where(and(eq(orgPositions.unitId, unit.id), eq(orgPositions.status, "active")))
+    const positionIds = unitPositions.map((item) => item.id)
+    const held = positionIds.length
+      ? await tx.select().from(orgAssignments).where(and(inArray(orgAssignments.positionId, positionIds), eq(orgAssignments.employeeId, substituted.id), sql`${orgAssignments.endedAt} IS NULL`))
+      : []
+    const position = unitPositions.find((item) => item.id === held[0]?.positionId) ?? null
     const basis = str(input.basis, 500)
     const comment = str(input.comment, 1000)
-    const summary = `${substitute.fullName} замещает ${substituted.fullName} (${position.name})`
+    const summary = `${substitute.fullName} замещает руководителя ${substituted.fullName} (${position?.name ?? unit.name})`
     const period = `${formatDate(input.startDate)} — ${formatDate(input.endDate)}`
 
     if (!input.id) {
       const [created] = await tx
         .insert(orgSubstitutions)
-        .values({ substitutedEmployeeId: substituted.id, substituteEmployeeId: substitute.id, positionId: position.id, unitId: unit.id, startDate: input.startDate, endDate: input.endDate, basis, comment, createdBy: actor.name, updatedBy: actor.name })
+        .values({ substitutedEmployeeId: substituted.id, substituteEmployeeId: substitute.id, positionId: position?.id ?? null, unitId: unit.id, startDate: input.startDate, endDate: input.endDate, basis, comment, createdBy: actor.name, updatedBy: actor.name })
         .returning({ id: orgSubstitutions.id })
       await log(tx, actor, { objectType: "substitution", objectId: created.id, unitId: unit.id, eventType: "substitution_created", newValue: `${summary}, ${period}`, comment: basis })
       return
@@ -765,7 +796,7 @@ export async function saveSubstitution(input: SubstitutionInput): Promise<OrgRes
     if (status === "completed" || status === "cancelled") throw new OrgError("Завершённое или отменённое замещение изменять нельзя")
     await tx
       .update(orgSubstitutions)
-      .set({ substitutedEmployeeId: substituted.id, substituteEmployeeId: substitute.id, positionId: position.id, unitId: unit.id, startDate: input.startDate, endDate: input.endDate, basis, comment, updatedBy: actor.name, updatedAt: new Date() })
+      .set({ substitutedEmployeeId: substituted.id, substituteEmployeeId: substitute.id, positionId: position?.id ?? null, unitId: unit.id, startDate: input.startDate, endDate: input.endDate, basis, comment, updatedBy: actor.name, updatedAt: new Date() })
       .where(eq(orgSubstitutions.id, current.id))
     await log(tx, actor, {
       objectType: "substitution",

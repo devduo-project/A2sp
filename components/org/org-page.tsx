@@ -149,6 +149,7 @@ export function OrgPage({ initial, onOpenTasks, onOpenTask, onSnapshotChange }: 
             expanded={expanded}
             selectedUnitId={employeeId === null ? effectiveSelected : null}
             selectedPositionId={focusPositionId}
+            photos={photos}
             onToggle={toggle}
             onSelectUnit={revealAndSelect}
             onSelectPosition={(unitId, positionId) => {
@@ -202,6 +203,7 @@ export function OrgPage({ initial, onOpenTasks, onOpenTask, onSnapshotChange }: 
             onSelectUnit={revealAndSelect}
             onOpen={openDialog}
             photos={photos}
+            run={run}
             onOpenTasks={onOpenTasks}
             onToggleKey={(employeeId, isKey) => void run(setEmployeeKey(employeeId, isKey), isKey ? "Сотрудник отмечен как ключевой" : "Отметка снята")}
           />
@@ -215,7 +217,7 @@ export function OrgPage({ initial, onOpenTasks, onOpenTask, onSnapshotChange }: 
       {dialog?.kind === "employee" ? <EmployeeAssignDialog newOnly unitId={dialog.unitId} positionId={dialog.positionId} {...shared} /> : null}
       {dialog?.kind === "assign" ? <EmployeeAssignDialog unitId={dialog.unitId} positionId={dialog.positionId} employeeId={dialog.employeeId} {...shared} /> : null}
       {dialog?.kind === "keyEmployee" ? <KeyEmployeeDialog key={dialog.unit.id} unit={dialog.unit} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
-      {dialog?.kind === "substitution" ? <SubstitutionDialog unit={dialog.unit} substitution={dialog.substitution} initialPositionId={dialog.positionId} snapshot={snapshot} index={index} run={run} onClose={close} /> : null}
+      {dialog?.kind === "substitution" ? <SubstitutionDialog unit={dialog.unit} substitution={dialog.substitution} snapshot={snapshot} index={index} photos={photos} run={run} onClose={close} /> : null}
       {dialog?.kind === "history" ? <HistoryDialog unit={dialog.unit} onClose={close} /> : null}
       {confirm ? <ConfirmDialog state={confirm} onClose={close} /> : null}
     </div>
