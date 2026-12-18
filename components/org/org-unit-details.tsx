@@ -61,12 +61,18 @@ function Block({ title, count, action, children }: { title: string; count?: numb
   )
 }
 
-function Stat({ label, value, sub }: { label: string; value: number | string; sub?: string }) {
+function Stat({ label, rows }: { label: string; rows: { name: string; value: number }[] }) {
   return (
     <div className="org-stat">
-      <span className="org-stat-value">{value}</span>
       <span className="org-stat-label">{label}</span>
-      {sub ? <span className="org-stat-sub">{sub}</span> : null}
+      <dl className="org-stat-rows">
+        {rows.map((row) => (
+          <div key={row.name} className="org-stat-row">
+            <dt>{row.name}</dt>
+            <dd className="org-stat-value">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
@@ -79,18 +85,18 @@ function StatsPanel({ stats }: { stats: UnitStats }) {
       <button type="button" className="org-stats-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)}>
         <span className="org-stats-title">Количественные показатели</span>
         <span className="org-stats-summary" aria-hidden={open}>
-          <span><b>{stats.childCount}</b> подразд.</span>
           <span><b>{stats.totalEmployees}</b> сотр.</span>
+          <span><b>{stats.totalPositions}</b> должн.</span>
         </span>
         <ChevronDown className="org-stats-chevron" aria-hidden />
       </button>
       <div id={panelId} className="org-stats-body" aria-hidden={!open} inert={!open}>
         <div className="org-stats-inner">
           <div className="org-stats">
-            <Stat label="Вложенных подразделений" value={stats.childCount} sub={stats.descendantCount !== stats.childCount ? `всего на всех уровнях ${stats.descendantCount}` : undefined} />
-            <Stat label="Сотрудников" value={stats.totalEmployees} sub={`в единице ${stats.directEmployees} · во вложенных ${stats.nestedEmployees}`} />
+            <Stat label="Сотрудники" rows={[{ name: "Назначено", value: stats.totalEmployees }, { name: "Уволено", value: stats.dismissedEmployees }]} />
+            <Stat label="Должностей" rows={[{ name: "Количество должностей", value: stats.totalPositions }]} />
           </div>
-          <p className="org-muted org-small">Один сотрудник считается один раз, даже если назначен на несколько должностей.</p>
+          <p className="org-muted org-small">Учитываются вложенные подразделения. Один сотрудник считается один раз, даже если назначен на несколько должностей.</p>
         </div>
       </div>
     </section>
