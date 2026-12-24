@@ -203,7 +203,7 @@ function EntryPanelBody({ entry, store, relation, canEdit, onClose }: Omit<Props
             </div>
 
             <div>
-              <FieldLabel htmlFor="entry-expected">Ожидаемый результат</FieldLabel>
+              <FieldLabel htmlFor="entry-expected">Продукт задачи</FieldLabel>
               <Textarea id="entry-expected" value={expected} disabled={!editable} onChange={(e) => setExpected(e.target.value)} rows={3} className={fieldClass} />
             </div>
             <div>
