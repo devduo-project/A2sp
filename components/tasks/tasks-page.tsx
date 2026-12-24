@@ -21,8 +21,9 @@ import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
-import { DeadlineFilter, ExecutorFilter, UnitFilter } from "@/components/tasks/task-filters"
-import { buildTaskScope, unitOptions, unitWithDescendants } from "@/lib/org/task-units"
+import { DeadlineFilter, ExecutorFilter } from "@/components/tasks/task-filters"
+import { UnitFilter } from "@/components/tasks/unit-picker"
+import { buildTaskScope, unitWithDescendants } from "@/lib/org/task-units"
 import type { OrgSnapshot } from "@/lib/org/types"
 import { TasksBoard } from "@/components/tasks/tasks-board"
 import { TasksGantt } from "@/components/tasks/tasks-gantt"
@@ -142,12 +143,11 @@ export function TasksPage({
   onLeadUpdated: (lead: Lead) => void
   onSimulateIntegration: () => void
 }) {
-  const [filters, setFilters] = useState<TaskFilters>(() => ({ ...emptyTaskFilters, unitId: initialUnitId }))
+  const [filters, setFilters] = useState<TaskFilters>(() => ({ ...emptyTaskFilters, unitIds: initialUnitId === null ? [] : [initialUnitId] }))
   useEffect(() => {
     if (initialUnitId !== null) onInitialUnitApplied?.()
   }, [initialUnitId, onInitialUnitApplied])
   const scope = useMemo(() => (orgSnapshot ? buildTaskScope(orgSnapshot) : null), [orgSnapshot])
-  const unitChoices = useMemo(() => (scope ? unitOptions(scope.index) : []), [scope])
   const [createOpen, setCreateOpen] = useState(false)
   const [openedKey, setOpenedKey] = useState<number | null>(initialTaskId)
   useEffect(() => {
@@ -208,8 +208,9 @@ export function TasksPage({
 
   const visible = useMemo(() => {
     const matched = filterTasks(rows, filters)
-    if (filters.unitId === null || !scope) return matched
-    const unitIds = unitWithDescendants(scope.index, filters.unitId)
+    if (filters.unitIds.length === 0 || !scope) return matched
+    const unitIds = new Set<number>()
+    for (const id of filters.unitIds) unitWithDescendants(scope.index, id).forEach((item) => unitIds.add(item))
     return matched.filter((row) => scope.unitIdsOf(row.executor).some((id) => unitIds.has(id)))
   }, [rows, filters, scope])
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(emptyTaskFilters)
@@ -361,7 +362,7 @@ export function TasksPage({
           <FilterSelect label="Контекст" value={filters.context} options={contextFilterOptions} onChange={(context) => update({ context })} />
               <DeadlineFilter value={filters.deadline} onChange={(deadline) => update({ deadline })} />
           <ExecutorFilter value={filters.executors} onChange={(executors) => update({ executors })} />
-          {scope && <UnitFilter value={filters.unitId} options={unitChoices} onChange={(unitId) => update({ unitId })} />}
+          {scope && <UnitFilter value={filters.unitIds} index={scope.index} onChange={(unitIds) => update({ unitIds })} />}
           {hasFilters && <Button type="button" variant="ghost" onClick={() => setFilters(emptyTaskFilters)}><RotateCcw data-icon="inline-start" />Сбросить</Button>}
         </div>
       </div>
