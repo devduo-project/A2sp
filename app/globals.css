@@ -556,3 +556,65 @@ body:has([role="dialog"]) .floating-navbar-slot { z-index: 40; }
   .company-value-row { padding: 12px; }
   .account-menu { right: -4px; width: min(260px, calc(100vw - 24px)); }
 }
+
+/* Планирование: палитра еженедельника */
+:root {
+  --plan-card: oklch(1 0 0);
+  --plan-line: oklch(0.915 0.014 250);
+  --plan-ink: oklch(0.25 0.04 258);
+  --plan-muted: oklch(0.5 0.03 255);
+  --plan-soft: oklch(0.965 0.016 250);
+  --plan-primary: oklch(0.56 0.2 259);
+  --plan-primary-fg: oklch(0.99 0.005 250);
+  --plan-primary-soft: oklch(0.935 0.04 255);
+  --plan-success: oklch(0.62 0.15 155);
+  --plan-success-soft: oklch(0.95 0.05 155);
+  --plan-warn: oklch(0.74 0.15 70);
+  --plan-warn-soft: oklch(0.96 0.05 80);
+  --plan-metrics: oklch(0.945 0.035 258);
+  --plan-metrics-fg: oklch(0.42 0.15 260);
+  --plan-metrics-bar: oklch(0.62 0.17 258);
+  --plan-leads: oklch(0.95 0.04 218);
+  --plan-leads-fg: oklch(0.42 0.09 225);
+  --plan-leads-bar: oklch(0.7 0.11 218);
+  --plan-regular: oklch(0.95 0.045 180);
+  --plan-regular-fg: oklch(0.4 0.08 185);
+  --plan-regular-bar: oklch(0.68 0.11 182);
+  --plan-learning: oklch(0.945 0.04 302);
+  --plan-learning-fg: oklch(0.43 0.14 302);
+  --plan-learning-bar: oklch(0.65 0.16 302);
+  --plan-unplanned: oklch(0.955 0.05 65);
+  --plan-unplanned-fg: oklch(0.5 0.12 55);
+  --plan-unplanned-bar: oklch(0.74 0.14 60);
+}
+@theme inline {
+  --color-plan-card: var(--plan-card);
+  --color-plan-line: var(--plan-line);
+  --color-plan-ink: var(--plan-ink);
+  --color-plan-muted: var(--plan-muted);
+  --color-plan-soft: var(--plan-soft);
+  --color-plan-primary: var(--plan-primary);
+  --color-plan-primary-fg: var(--plan-primary-fg);
+  --color-plan-primary-soft: var(--plan-primary-soft);
+  --color-plan-success: var(--plan-success);
+  --color-plan-success-soft: var(--plan-success-soft);
+  --color-plan-warn: var(--plan-warn);
+  --color-plan-warn-soft: var(--plan-warn-soft);
+  --color-plan-metrics: var(--plan-metrics);
+  --color-plan-metrics-fg: var(--plan-metrics-fg);
+  --color-plan-metrics-bar: var(--plan-metrics-bar);
+  --color-plan-leads: var(--plan-leads);
+  --color-plan-leads-fg: var(--plan-leads-fg);
+  --color-plan-leads-bar: var(--plan-leads-bar);
+  --color-plan-regular: var(--plan-regular);
+  --color-plan-regular-fg: var(--plan-regular-fg);
+  --color-plan-regular-bar: var(--plan-regular-bar);
+  --color-plan-learning: var(--plan-learning);
+  --color-plan-learning-fg: var(--plan-learning-fg);
+  --color-plan-learning-bar: var(--plan-learning-bar);
+  --color-plan-unplanned: var(--plan-unplanned);
+  --color-plan-unplanned-fg: var(--plan-unplanned-fg);
+  --color-plan-unplanned-bar: var(--plan-unplanned-bar);
+}
+.workspace:has(.planning-page) > .topbar { display: none; }
+.workspace:has(.planning-page) { padding-top: 24px; }
