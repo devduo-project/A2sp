@@ -259,7 +259,7 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
               {touched && !form.title.trim() && <p className="mt-1 text-xs text-destructive">Укажите название</p>}
             </div>
             <div>
-              <FieldLabel htmlFor="new-expected">Ожидаемый результат</FieldLabel>
+              <FieldLabel htmlFor="new-expected">Продукт задачи</FieldLabel>
               <Textarea id="new-expected" value={form.expected} onChange={(e) => updateForm({ expected: e.target.value })} rows={2} placeholder="Что должно получиться" className={fieldClass} />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -352,7 +352,7 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
                     </div>
                   </div>
                   <div>
-                    <FieldLabel htmlFor={`exp-${id}`}>Ожидаемый результат</FieldLabel>
+                    <FieldLabel htmlFor={`exp-${id}`}>Продукт задачи</FieldLabel>
                     <Input id={`exp-${id}`} value={f.expected} onChange={(e) => updateCrmForm(id, { expected: e.target.value })} placeholder="Необязательно" className={fieldClass} />
                   </div>
                   <div>
