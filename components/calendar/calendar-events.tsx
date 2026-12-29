@@ -2,6 +2,8 @@
 
 import { Check } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { EmployeeAvatar } from "@/components/org/employee-avatar"
+import { BUSY_LABEL, busyLabel, type BusyBlock, type CalendarEmployee } from "@/lib/calendar-availability"
 import { formatFullDay, type Meeting } from "@/lib/calendar"
 import { formatDueTime, isCompleted, type TaskRow } from "@/lib/task-list"
 import { cn } from "@/lib/utils"
@@ -27,11 +29,28 @@ export function MeetingChip({ meeting, onOpen }: { meeting: Meeting; onOpen: (me
   )
 }
 
+export function BusyAvatar({ employee }: { employee: CalendarEmployee }) {
+  return <EmployeeAvatar employeeId={employee.id} fullName={employee.fullName} photoVersion={employee.photoVersion} size="xs" className="cal-busy-avatar" />
+}
+
+// Another employee's task or meeting: only the kind (by color), the time and who is busy. Never the content.
+export function BusyChip({ block }: { block: BusyBlock }) {
+  const time = block.start ?? ""
+  return (
+    <div className={cn("cal-chip cal-busy-chip", block.kind === "task" ? "cal-chip-task" : "cal-chip-meeting")} role="img" aria-label={busyLabel(block)} title={busyLabel(block)}>
+      <BusyAvatar employee={block.employee} />
+      <span className="cal-chip-text">{BUSY_LABEL}</span>
+      {time && <span className="cal-chip-time">{time}</span>}
+    </div>
+  )
+}
+
 export function OverflowPopover({
   day,
   hidden,
   tasks,
   meetings,
+  busy = [],
   onOpenTask,
   onOpenMeeting,
 }: {
@@ -39,6 +58,7 @@ export function OverflowPopover({
   hidden: number
   tasks: TaskRow[]
   meetings: Meeting[]
+  busy?: BusyBlock[]
   onOpenTask: (row: TaskRow) => void
   onOpenMeeting: (meeting: Meeting) => void
 }) {
@@ -52,6 +72,7 @@ export function OverflowPopover({
         <div className="cal-overflow-list">
           {tasks.map((row) => <TaskChip key={row.key} row={row} onOpen={onOpenTask} />)}
           {meetings.map((meeting) => <MeetingChip key={meeting.id} meeting={meeting} onOpen={onOpenMeeting} />)}
+          {busy.map((block) => <BusyChip key={block.key} block={block} />)}
         </div>
       </PopoverContent>
     </Popover>

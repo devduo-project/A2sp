@@ -100,13 +100,13 @@ export function meetingsOnDay(meetings: Meeting[], day: Date): Meeting[] {
   return meetings.filter((meeting) => meeting.date === iso).sort((a, b) => minutesOf(a.start) - minutesOf(b.start) || minutesOf(a.end) - minutesOf(b.end))
 }
 
-export type PositionedMeeting = { meeting: Meeting; column: number; columns: number }
+export type PositionedMeeting<T extends { start: string; end: string } = Meeting> = { meeting: T; column: number; columns: number }
 
-// Overlapping meetings of one day are split into side-by-side columns inside their overlap cluster.
-export function layoutMeetings(meetings: Meeting[]): PositionedMeeting[] {
+// Overlapping items of one day (own meetings and other employees' busy blocks alike) are split into side-by-side columns inside their overlap cluster.
+export function layoutMeetings<T extends { start: string; end: string }>(meetings: T[]): PositionedMeeting<T>[] {
   const sorted = [...meetings].sort((a, b) => minutesOf(a.start) - minutesOf(b.start) || minutesOf(b.end) - minutesOf(a.end))
-  const result: PositionedMeeting[] = []
-  let cluster: { meeting: Meeting; column: number }[] = []
+  const result: PositionedMeeting<T>[] = []
+  let cluster: { meeting: T; column: number }[] = []
   let clusterEnd = -1
   let columnEnds: number[] = []
 

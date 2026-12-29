@@ -8,6 +8,9 @@ import { getAllTasks } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
+import { getCalendarEmployees, getEmployeeAvailability } from "@/app/actions/calendar-availability"
+import type { AvailabilityStatus } from "@/components/calendar/calendar-employees-picker"
+import { toBusyBlocks, visibleRange } from "@/lib/calendar-availability"
 import { CalendarMonthGrid } from "@/components/calendar/calendar-month-grid"
 import { CalendarSidebar } from "@/components/calendar/calendar-sidebar"
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid"
@@ -17,6 +20,7 @@ import {
   addDays,
   daysForView,
   isSameDay,
+  monthGridDays,
   periodTitle,
   PROTOTYPE_TODAY,
   seedMeetings,
@@ -61,6 +65,7 @@ export function CalendarPage({
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [showTasks, setShowTasks] = useState(true)
   const [showMeetings, setShowMeetings] = useState(true)
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<number[]>([])
   const [meetings, setMeetings] = useState<Meeting[]>(seedMeetings)
   const [meetingForm, setMeetingForm] = useState<MeetingDraft | null>(null)
   const [openedMeetingId, setOpenedMeetingId] = useState<string | null>(null)
@@ -74,6 +79,29 @@ export function CalendarPage({
   const { data: items, mutate } = useSWR("all-tasks", () => getAllTasks())
   const taskRows = useMemo(() => (items ?? []).map(regularRow).filter((row) => row.recurrence || parseDay(row.dueDate) !== null), [items])
   const storageLead = leads.find((lead) => !lead.id.startsWith("INT-"))
+
+  const days = daysForView(view, selected)
+  const rangeDays = view === "month" ? monthGridDays(selected) : days
+  const { from, to } = visibleRange(rangeDays)
+
+  const { data: employeesResult, error: employeesFailed, isLoading: employeesLoading, mutate: reloadEmployees } = useSWR("calendar-employees", () => getCalendarEmployees())
+  const employees = useMemo(() => (employeesResult?.ok ? employeesResult.employees : []), [employeesResult])
+  const employeesById = useMemo(() => new Map(employees.map((employee) => [employee.id, employee])), [employees])
+  // Ids that no longer resolve to an active, viewable employee are dropped so a stale selection never requests their data.
+  const activeIds = useMemo(() => (employeesResult?.ok ? selectedEmployeeIds.filter((id) => employeesById.has(id)) : []), [employeesResult, selectedEmployeeIds, employeesById])
+  const idsKey = [...activeIds].sort((a, b) => a - b).join(",")
+  const { data: availability, error: availabilityFailed, isLoading: availabilityLoading, mutate: reloadAvailability } = useSWR(
+    activeIds.length > 0 ? ["calendar-availability", idsKey, from, to] : null,
+    () => getEmployeeAvailability({ employeeIds: activeIds, from, to }),
+    { keepPreviousData: true },
+  )
+  const busy = useMemo(() => (availability?.ok ? toBusyBlocks(availability.slots, employeesById) : []), [availability, employeesById])
+  const availabilityStatus: AvailabilityStatus =
+    activeIds.length === 0 ? "idle"
+    : availabilityFailed || (availability && !availability.ok) || employeesFailed || (employeesResult && !employeesResult.ok) ? "error"
+    : availabilityLoading || !availability ? "loading"
+    : busy.length === 0 ? "empty"
+    : "ready"
 
   const goTo = (date: Date) => {
     setSelected(date)
@@ -138,7 +166,6 @@ export function CalendarPage({
   }
 
   const openTask = (row: TaskRow) => { if (typeof row.id === "number") setOpenedTaskId(row.id) }
-  const days = daysForView(view, selected)
 
   return (
     <section className="cal-page" aria-label="Календарь">
@@ -155,6 +182,15 @@ export function CalendarPage({
           onShowMeetings={setShowMeetings}
           onCreateTask={() => setCreateTaskOpen(true)}
           onCreateMeeting={() => setMeetingForm(emptyDraft(selected))}
+          people={{
+            employees,
+            employeesLoading,
+            employeesError: Boolean(employeesFailed) || (employeesResult !== undefined && !employeesResult.ok),
+            selectedIds: activeIds,
+            status: availabilityStatus,
+            onChange: setSelectedEmployeeIds,
+            onRetry: () => { void reloadEmployees(); void reloadAvailability() },
+          }}
         />
       )}
 
@@ -176,6 +212,7 @@ export function CalendarPage({
               selected={selected}
               tasks={taskRows}
               meetings={meetings}
+              busy={busy}
               showTasks={showTasks}
               showMeetings={showMeetings}
               onSelectDay={setSelected}
@@ -190,6 +227,7 @@ export function CalendarPage({
               selected={selected}
               tasks={taskRows}
               meetings={meetings}
+              busy={busy}
               showTasks={showTasks}
               showMeetings={showMeetings}
               onSelectDay={setSelected}
