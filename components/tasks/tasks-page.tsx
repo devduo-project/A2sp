@@ -31,9 +31,7 @@ import { TaskTitleCell, type TaskRowActions } from "@/components/tasks/task-titl
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { employees } from "@/lib/employees"
 import { COMPLETED_STATUS, taskContexts, taskStatusLabel } from "@/lib/lead-details"
-import { employeeId, qualificationTaskTitle, type QualificationTaskMap } from "@/lib/qualification-task"
 import {
   contextFilterOptions,
   describeRecurrence,
@@ -46,7 +44,6 @@ import {
   participationOptions,
   regularRow,
   statusFilterOptions,
-  systemRow,
   type Participation,
   type TaskFilters,
   type TaskRow,
@@ -118,12 +115,9 @@ function ParticipantsCell({ row }: { row: TaskRow }) {
 
 export function TasksPage({
   leads,
-  systemTasks,
   onOpenLead,
   onOpenDeal,
-  onOpenSystemTask,
   onLeadUpdated,
-  onSimulateIntegration,
   orgSnapshot,
   initialUnitId = null,
   onInitialUnitApplied,
@@ -136,12 +130,9 @@ export function TasksPage({
   initialTaskId?: number | null
   onInitialTaskApplied?: () => void
   leads: Lead[]
-  systemTasks: QualificationTaskMap
   onOpenLead: (leadId: string) => void
   onOpenDeal: (dealId: string) => void
-  onOpenSystemTask: (leadId: string) => void
   onLeadUpdated: (lead: Lead) => void
-  onSimulateIntegration: () => void
 }) {
   const [filters, setFilters] = useState<TaskFilters>(() => ({ ...emptyTaskFilters, unitIds: initialUnitId === null ? [] : [initialUnitId] }))
   useEffect(() => {
@@ -182,14 +173,8 @@ export function TasksPage({
   const [showArchive, setShowArchive] = useState(false)
 
   const allRows = useMemo<TaskRow[]>(() => {
-    const regular = [...(items ?? []), ...copies].map(regularRow)
-    const system = Object.values(systemTasks).flatMap((task) => {
-      const lead = leads.find((item) => item.id === task.leadId)
-      if (!lead) return []
-      const executor = employees.find((name) => employeeId(name) === task.assigneeId) ?? lead.owner
-      return [systemRow(task, qualificationTaskTitle, executor, [lead.company, lead.request].filter(Boolean).join(" — "))]
-    })
-    return [...regular, ...system]
+    return [...(items ?? []), ...copies]
+      .map(regularRow)
       .map((row) => {
         const schedule = scheduleOverrides[row.key]
         return {
@@ -200,7 +185,7 @@ export function TasksPage({
         }
       })
       .sort((a, b) => (Date.parse(b.createdAt) - Date.parse(a.createdAt)) * (createdSort === "desc" ? 1 : -1))
-  }, [items, copies, systemTasks, leads, titleOverrides, statusOverrides, scheduleOverrides, createdSort])
+  }, [items, copies, titleOverrides, statusOverrides, scheduleOverrides, createdSort])
 
   const activeRows = useMemo(() => allRows.filter((row) => !archivedKeys.includes(row.key)), [allRows, archivedKeys])
   const archivedRows = useMemo(() => allRows.filter((row) => archivedKeys.includes(row.key)), [allRows, archivedKeys])
@@ -236,10 +221,7 @@ export function TasksPage({
     return { seed, relatedTasks, data: workspaceData[openedItem.id] ?? seed }
   }, [openedItem, items, copies, titleOverrides, workspaceData])
 
-  const openRow = (row: TaskRow) => {
-    if (row.source === "system") onOpenSystemTask(row.leadId)
-    else setOpenedKey(row.id as number)
-  }
+  const openRow = (row: TaskRow) => setOpenedKey(row.id as number)
 
   const rowActions: TaskRowActions = {
     onOpen: openRow,
@@ -257,7 +239,7 @@ export function TasksPage({
       })
     },
     onDuplicate: (row) => {
-      const original = row.source === "regular" ? [...(items ?? []), ...copies].find((item) => item.id === row.id) : undefined
+      const original = [...(items ?? []), ...copies].find((item) => item.id === row.id)
       copyCounter.current -= 1
       const id = copyCounter.current
       const meta = { ...(original?.meta ?? { context: row.context }), status: "Новая" as const, creatorId: "crm-prototype-user" }
@@ -329,7 +311,6 @@ export function TasksPage({
         <h1 id="tasks-page-title">{showArchive ? "Архив задач" : "Задачи"}</h1>
         {!showArchive && (
           <div className="tasks-page-actions">
-            <Button type="button" variant="outline" onClick={onSimulateIntegration}><Plus data-icon="inline-start" />Симулировать лид из интеграции</Button>
             <Button type="button" onClick={() => setCreateOpen(true)} disabled={!storageLead}><Plus data-icon="inline-start" />Поставить задачу</Button>
           </div>
         )}
