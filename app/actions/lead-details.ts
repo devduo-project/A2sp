@@ -9,6 +9,8 @@ import type { Lead } from "@/components/lead-card"
 import {
   ACTOR,
   appendHistory,
+  COMMENT_LIMIT,
+  COMMENT_MAX_LENGTH,
   communicationTypes,
   DRAFT_STATUS,
   formatAddress,
@@ -17,6 +19,7 @@ import {
   taskStatuses,
   type Communication,
   type HistoryEntry,
+  type LeadComment,
   type LeadDetails,
   type StoredFile,
   type TaskMeta,
@@ -130,7 +133,25 @@ function mergeCommunications(stored: Communication[] | undefined, input: unknown
   return result.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 
-function mergeTaskMeta(stored: Record<string, TaskMeta> | undefined, input: unknown, entries: HistoryEntry[]): Record<string, TaskMeta> {
+  function mergeComments(stored: LeadComment[] | undefined, input: unknown, entries: HistoryEntry[]): LeadComment[] {
+  if (!Array.isArray(input)) throw new Error("Некорректный список комментариев")
+  const previous = stored ?? []
+  const known = new Set(previous.map((comment) => comment.id))
+  const added: LeadComment[] = []
+  for (const raw of input.slice(0, COMMENT_LIMIT)) {
+  const item = (raw ?? {}) as Partial<LeadComment>
+  const id = clip(item.id, 64)
+  if (!id || known.has(id)) continue
+  const text = clip(item.text, COMMENT_MAX_LENGTH)
+  if (!text) throw new Error("Введите текст комментария")
+  known.add(id)
+  added.push({ id, text, at: new Date().toISOString(), author: ACTOR })
+  }
+  if (added.length) entries.push(historyEntry(added.length === 1 ? "Добавлен комментарий" : `Добавлены комментарии: ${added.length}`))
+  return [...previous, ...added].slice(-COMMENT_LIMIT)
+  }
+
+  function mergeTaskMeta(stored: Record<string, TaskMeta> | undefined, input: unknown, entries: HistoryEntry[]): Record<string, TaskMeta> {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Некорректные данные задач")
   const result: Record<string, TaskMeta> = {}
   for (const [key, raw] of Object.entries(input as Record<string, Partial<TaskMeta>>).slice(0, 1000)) {
@@ -291,6 +312,7 @@ export async function updateLeadDetails(leadId: string, patch: LeadDetailsPatch)
         if ((previous.observers ?? []).join(", ") !== details.observers.join(", ")) entries.push(historyEntry("Изменены наблюдатели", (previous.observers ?? []).join(", "), details.observers.join(", ")))
       }
       if (incoming.communications !== undefined) details.communications = mergeCommunications(previous.communications, incoming.communications, entries)
+      if (incoming.comments !== undefined) details.comments = mergeComments(previous.comments, incoming.comments, entries)
       if (incoming.taskMeta !== undefined) {
         details.taskMeta = mergeTaskMeta(previous.taskMeta, incoming.taskMeta, entries)
         const taskRows = await tx.select({ id: leadTasks.id, owner: leadTasks.owner }).from(leadTasks).where(eq(leadTasks.leadId, leadId))

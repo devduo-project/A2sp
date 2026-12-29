@@ -8,6 +8,7 @@ import type { SavedContact } from "@/app/actions/lead-records"
 import type { Lead } from "@/components/lead-card"
 import { LeadDetailHeader } from "@/components/lead-detail-header"
 import { CompanyContactsDialog, CompanyDetailsDialog } from "@/components/company-registry-dialogs"
+import { CommentsTab } from "@/components/lead-detail/comments-tab"
 import { CommunicationsTab } from "@/components/lead-detail/communications-tab"
 import { ContactsCard, CustomerCard } from "@/components/lead-detail/customer-cards"
 import { HistoryTab, KpVersionsTab } from "@/components/lead-detail/kp-history-tabs"
@@ -27,6 +28,7 @@ const tabs = [
   ["info", "Основная информация"],
   ["tasks", "Задачи"],
   ["communications", "Коммуникации"],
+  ["comments", "Комментарии"],
   ["kp", "Версии КП"],
   ["history", "История действий"],
 ] as const
@@ -151,6 +153,7 @@ export function LeadDetailPage({
   const details = lead.details ?? {}
   const taskList = tasks ?? []
   const taskCount = taskList.length
+  const commentCount = details.comments?.length ?? 0
   const contactNames = useMemo(() => {
     const company = buildCompanyViewModels(leads, savedContacts, [], [], savedCompanies).find((item) => item.legalName === lead.company.trim())
     return [...new Set([lead.contact, ...(company?.contacts.map((contact) => contact.name) ?? [])].filter(Boolean))]
@@ -168,6 +171,7 @@ export function LeadDetailPage({
             <button key={id} type="button" role="tab" id={`ld-tab-${id}`} aria-selected={tab === id} aria-controls="ld-panel" className={cn(tab === id && "is-active")} onClick={() => setTab(id)}>
               {label}
               {id === "tasks" && taskCount > 0 && <span className="ld-count">{taskCount}</span>}
+              {id === "comments" && commentCount > 0 && <span className="ld-count">{commentCount}</span>}
             </button>
           ))}
         </div>
@@ -176,6 +180,7 @@ export function LeadDetailPage({
         {tab === "info" && <Overview key={lead.company} lead={lead} leads={leads} savedContacts={savedContacts} savedCompanies={savedCompanies} save={save} onSavedContact={onSavedContact} initialContactLinks={initialContactLinks} />}
         {tab === "tasks" && <TasksTab lead={lead} tasks={taskList} loading={isLoading} failed={Boolean(error)} save={save} focusId={focusTask} onCreate={() => setTaskDialog({})} onOpenDraft={(draft) => setTaskDialog({ draft })} onOpenCommunication={openCommunication} />}
         {tab === "communications" && <CommunicationsTab communications={details.communications ?? []} tasks={taskList} contactNames={contactNames} save={save} focusId={focusCommunication} onCreateTask={(communicationId) => setTaskDialog({ communicationId })} onOpenTask={openTask} />}
+        {tab === "comments" && <CommentsTab comments={details.comments ?? []} save={save} />}
         {tab === "kp" && <KpVersionsTab versions={details.kpVersions ?? []} save={save} />}
         {tab === "history" && <HistoryTab history={details.history ?? []} />}
       </div>
