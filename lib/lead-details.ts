@@ -64,6 +64,10 @@ export type TaskMeta = {
 
 export type HistoryEntry = { id: string; at: string; actor: string; text: string; from?: string; to?: string }
 
+export const COMMENT_LIMIT = 500
+export const COMMENT_MAX_LENGTH = 2000
+export type LeadComment = { id: string; text: string; at: string; author: string }
+
 export type LeadDetails = {
   area?: string
   floors?: string
@@ -82,6 +86,7 @@ export type LeadDetails = {
   coExecutors?: string[]
   observers?: string[]
   communications?: Communication[]
+  comments?: LeadComment[]
   taskMeta?: Record<string, TaskMeta>
   history?: HistoryEntry[]
 }

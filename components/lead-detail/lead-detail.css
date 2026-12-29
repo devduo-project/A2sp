@@ -214,6 +214,18 @@
 .ld-timeline-details { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; color: var(--primary); font-size: 14px; }
 .ld-timeline-details p { margin: 0; white-space: pre-wrap; }
 
+.ld-comment-form { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.ld-comment-form textarea { min-height: 84px; resize: vertical; }
+.ld-comment-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ld-comment-form-actions .ld-muted { margin-right: auto; }
+.ld-comments { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ld-comment { display: flex; align-items: flex-start; gap: 12px; }
+.ld-comment-avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: var(--accent); color: var(--primary); font-size: 13px; font-weight: 700; }
+.ld-comment-body { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 4px 14px 14px 14px; background: var(--card); }
+.ld-comment-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 4px; }
+.ld-comment-meta strong { color: var(--primary); font-size: 13px; }
+.ld-comment-meta time { color: var(--muted-foreground); font-size: 12px; }
+.ld-comment-body p { margin: 0; color: var(--foreground); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ld-history { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .ld-history li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .ld-history li:last-child { border-bottom: 0; }
