@@ -3,7 +3,8 @@
 import { isSameDay, meetingsOnDay, monthGridDays, PROTOTYPE_TODAY, tasksOnDay, weekdayShortNames, type Meeting } from "@/lib/calendar"
 import type { TaskRow } from "@/lib/task-list"
 import { cn } from "@/lib/utils"
-import { MeetingChip, OverflowPopover, TaskChip } from "@/components/calendar/calendar-events"
+import { BusyChip, MeetingChip, OverflowPopover, TaskChip } from "@/components/calendar/calendar-events"
+import { busyOnDay, type BusyBlock } from "@/lib/calendar-availability"
 
 const MAX_VISIBLE = 3
 
@@ -11,6 +12,7 @@ export function CalendarMonthGrid({
   selected,
   tasks,
   meetings,
+  busy,
   showTasks,
   showMeetings,
   onSelectDay,
@@ -21,6 +23,7 @@ export function CalendarMonthGrid({
   selected: Date
   tasks: TaskRow[]
   meetings: Meeting[]
+  busy: BusyBlock[]
   showTasks: boolean
   showMeetings: boolean
   onSelectDay: (day: Date) => void
@@ -40,10 +43,12 @@ export function CalendarMonthGrid({
         {days.map((day) => {
           const dayTasks = showTasks ? tasksOnDay(tasks, day) : []
           const dayMeetings = showMeetings ? meetingsOnDay(meetings, day) : []
-          const total = dayTasks.length + dayMeetings.length
+          const dayBusy = busyOnDay(busy, day).filter((block) => (block.kind === "task" ? showTasks : showMeetings))
+          const total = dayTasks.length + dayMeetings.length + dayBusy.length
           const visibleTasks = dayTasks.slice(0, MAX_VISIBLE)
           const visibleMeetings = dayMeetings.slice(0, Math.max(0, MAX_VISIBLE - visibleTasks.length))
-          const hidden = total - visibleTasks.length - visibleMeetings.length
+          const visibleBusy = dayBusy.slice(0, Math.max(0, MAX_VISIBLE - visibleTasks.length - visibleMeetings.length))
+          const hidden = total - visibleTasks.length - visibleMeetings.length - visibleBusy.length
           return (
             <div
               key={day.toISOString()}
@@ -62,7 +67,8 @@ export function CalendarMonthGrid({
               <span className={cn("cal-month-number", isSameDay(day, PROTOTYPE_TODAY) && "is-today")}>{day.getDate() === 1 ? `${day.getDate()} ${day.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "")}` : day.getDate()}</span>
               {visibleTasks.map((row) => <TaskChip key={row.key} row={row} onOpen={onOpenTask} />)}
               {visibleMeetings.map((meeting) => <MeetingChip key={meeting.id} meeting={meeting} onOpen={onOpenMeeting} />)}
-              {hidden > 0 && <OverflowPopover day={day} hidden={hidden} tasks={dayTasks} meetings={dayMeetings} onOpenTask={onOpenTask} onOpenMeeting={onOpenMeeting} />}
+              {visibleBusy.map((block) => <BusyChip key={block.key} block={block} />)}
+              {hidden > 0 && <OverflowPopover day={day} hidden={hidden} tasks={dayTasks} meetings={dayMeetings} busy={dayBusy} onOpenTask={onOpenTask} onOpenMeeting={onOpenMeeting} />}
             </div>
           )
         })}

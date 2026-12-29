@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
+import { CalendarEmployeesPicker } from "@/components/calendar/calendar-employees-picker"
 import { CalendarCheck, ChevronLeft, ChevronRight, ListTodo, Plus, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -88,7 +89,9 @@ export function CalendarSidebar({
   onShowMeetings,
   onCreateTask,
   onCreateMeeting,
+  people,
 }: {
+  people: ComponentProps<typeof CalendarEmployeesPicker>
   month: Date
   selected: Date
   showTasks: boolean
@@ -128,6 +131,8 @@ export function CalendarSidebar({
           <span>Встречи</span>
         </label>
       </fieldset>
+
+      <CalendarEmployeesPicker {...people} />
     </aside>
   )
 }
