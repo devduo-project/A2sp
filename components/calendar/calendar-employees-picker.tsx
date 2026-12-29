@@ -67,8 +67,7 @@ export function CalendarEmployeesPicker({
             {!employeesLoading && !employeesError && filtered.length === 0 && <p className="cal-people-note">{needle ? "Сотрудники не найдены" : "Нет доступных сотрудников"}</p>}
             {filtered.map((employee) => (
               <label key={employee.id} className="cal-check-row cal-people-row">
-                <Checkbox checked={selected.has(employee.id)} onCheckedChange={() => toggle(employee.id)} />
-                <EmployeeAvatar employeeId={employee.id} fullName={employee.fullName} photoVersion={employee.photoVersion} size="xs" />
+                <Checkbox className="cal-people-checkbox" checked={selected.has(employee.id)} onCheckedChange={() => toggle(employee.id)} />
                 <span className="cal-people-name">{employee.fullName}</span>
               </label>
             ))}
