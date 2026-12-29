@@ -182,7 +182,6 @@ export function TaskTitleCell({
             <ListChecks aria-hidden="true" />Подзадачи {subtasks.done}/{subtasks.total}
           </span>
         )}
-        {row.source === "system" && <Badge className="system-task-badge">Системная задача</Badge>}
       </div>
     </div>
   )

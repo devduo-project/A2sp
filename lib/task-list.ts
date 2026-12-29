@@ -1,11 +1,9 @@
 import type { TaskListItem } from "@/app/actions/tasks"
 import { COMPLETED_STATUS, CURRENT_EMPLOYEE, taskStatusLabel, type TaskContext, type TaskRecurrence } from "@/lib/lead-details"
-import { employeeId, type QualificationTask } from "@/lib/qualification-task"
-import { employees } from "@/lib/employees"
+import { employeeId, employees } from "@/lib/employees"
 
 export type TaskRow = {
   key: string
-  source: "regular" | "system"
   id: number | string
   leadId: string
   title: string
@@ -86,7 +84,6 @@ export function regularRow(item: TaskListItem): TaskRow {
   const recurrence = item.meta.recurrence?.enabled ? item.meta.recurrence : null
   return {
     key: `task-${item.id}`,
-    source: "regular",
     id: item.id,
     leadId: item.hostLeadId,
     title: item.title,
@@ -110,28 +107,6 @@ export function extraParticipants(row: Pick<TaskRow, "executor" | "coExecutors" 
     ...row.coExecutors.filter((name) => name !== row.executor).map((name) => ({ role: "Соисполнитель", name })),
     ...row.observers.map((name) => ({ role: "Наблюдатель", name })),
   ].filter((item, index, list) => list.findIndex((other) => other.role === item.role && other.name === item.name) === index)
-}
-
-export function systemRow(task: QualificationTask, title: string, executor: string, entityName: string): TaskRow {
-  return {
-    key: `system-${task.id}`,
-    source: "system",
-    id: task.id,
-    leadId: task.leadId,
-    title,
-    description: task.description ?? "",
-    dueDate: "",
-    createdAt: task.createdAt,
-    executor,
-    creator: "Система",
-    coExecutors: [],
-    observers: [],
-    isCreator: false,
-    status: task.status,
-    context: "lead",
-    entity: { kind: "lead", id: task.leadId, name: entityName },
-    recurrence: null,
-  }
 }
 
 const DAY_MS = 86_400_000
