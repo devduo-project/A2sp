@@ -2,7 +2,7 @@
 
 import { useState, type ComponentProps } from "react"
 import { CalendarEmployeesPicker } from "@/components/calendar/calendar-employees-picker"
-import { CalendarCheck, ChevronLeft, ChevronRight, ListTodo, Plus, Users } from "lucide-react"
+import { CalendarCheck, ClipboardList, ChevronLeft, ChevronRight, ListTodo, Plus, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -82,11 +82,13 @@ export function CalendarSidebar({
   selected,
   showTasks,
   showMeetings,
+  showPlans,
   canCreateTask,
   onMonthChange,
   onSelect,
   onShowTasks,
   onShowMeetings,
+  onShowPlans,
   onCreateTask,
   onCreateMeeting,
   people,
@@ -96,11 +98,13 @@ export function CalendarSidebar({
   selected: Date
   showTasks: boolean
   showMeetings: boolean
+  showPlans: boolean
   canCreateTask: boolean
   onMonthChange: (month: Date) => void
   onSelect: (date: Date) => void
   onShowTasks: (value: boolean) => void
   onShowMeetings: (value: boolean) => void
+  onShowPlans: (value: boolean) => void
   onCreateTask: () => void
   onCreateMeeting: () => void
 }) {
@@ -129,6 +133,11 @@ export function CalendarSidebar({
           <Checkbox checked={showMeetings} onCheckedChange={(value) => onShowMeetings(value === true)} />
           <CalendarCheck aria-hidden="true" />
           <span>Встречи</span>
+        </label>
+        <label className="cal-filter cal-filter-plan">
+          <Checkbox checked={showPlans} onCheckedChange={(value) => onShowPlans(value === true)} />
+          <ClipboardList aria-hidden="true" />
+          <span>Планирование</span>
         </label>
       </fieldset>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import { DAY_START_HOUR, HOUR_HEIGHT, isSameDay, layoutMeetings, meetingsOnDay, minutesOf, PROTOTYPE_TODAY, tasksOnDay, timeOfMinutes, weekdayShortNames, type Meeting } from "@/lib/calendar"
+import { planSlotsOnDay, type PlanSlot } from "@/lib/planning/calendar-sync"
 import type { TaskRow } from "@/lib/task-list"
 import { cn } from "@/lib/utils"
 import { BusyAvatar, BusyChip, OverflowPopover, TaskChip } from "@/components/calendar/calendar-events"
@@ -11,31 +12,40 @@ const MAX_ALL_DAY_TASKS = 3
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
 
 type TimedBusy = BusyBlock & { start: string; end: string }
-type TimedItem = { type: "own"; meeting: Meeting; start: string; end: string } | { type: "busy"; block: TimedBusy; start: string; end: string }
+type TimedItem =
+  | { type: "own"; meeting: Meeting; start: string; end: string }
+  | { type: "plan"; slot: PlanSlot; start: string; end: string }
+  | { type: "busy"; block: TimedBusy; start: string; end: string }
 
 export function CalendarTimeGrid({
   days,
   selected,
   tasks,
   meetings,
+  plans,
   busy,
   showTasks,
   showMeetings,
+  showPlans,
   onSelectDay,
   onOpenTask,
   onOpenMeeting,
+  onOpenPlan,
   onCreateAt,
 }: {
   days: Date[]
   selected: Date
   tasks: TaskRow[]
   meetings: Meeting[]
+  plans: PlanSlot[]
   busy: BusyBlock[]
   showTasks: boolean
   showMeetings: boolean
+  showPlans: boolean
   onSelectDay: (day: Date) => void
   onOpenTask: (row: TaskRow) => void
   onOpenMeeting: (meeting: Meeting) => void
+  onOpenPlan: (slot: PlanSlot) => void
   onCreateAt: (day: Date, time: string) => void
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -89,8 +99,9 @@ export function CalendarTimeGrid({
         </div>
         {days.map((day) => {
           const ownItems: TimedItem[] = showMeetings ? meetingsOnDay(meetings, day).map((meeting) => ({ type: "own", meeting, start: meeting.start, end: meeting.end })) : []
+          const planItems: TimedItem[] = showPlans ? planSlotsOnDay(plans, day).map((slot) => ({ type: "plan", slot, start: slot.start, end: slot.end })) : []
           const busyItems: TimedItem[] = timedBusy(busyOnDay(busy, day)).filter(visibleKind).map((block) => ({ type: "busy", block, start: block.start, end: block.end }))
-          const positioned = layoutMeetings([...ownItems, ...busyItems])
+          const positioned = layoutMeetings([...ownItems, ...planItems, ...busyItems])
           return (
             <div
               key={day.toISOString()}
@@ -121,6 +132,22 @@ export function CalendarTimeGrid({
                         <span className="cal-meeting-time">{busyRange(block)}</span>
                       </span>
                     </div>
+                  )
+                }
+                if (item.type === "plan") {
+                  const { slot } = item
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      className={cn("cal-meeting cal-plan", height < 36 && "is-compact", slot.done && "is-done", slot.draft && "is-draft")}
+                      style={placement}
+                      onClick={(event) => { event.stopPropagation(); onOpenPlan(slot) }}
+                      title={`Из планирования: ${slot.title}, ${slot.start} – ${slot.end}`}
+                    >
+                      <span className="cal-meeting-title">{slot.title}</span>
+                      <span className="cal-meeting-time">{slot.start} – {slot.end}</span>
+                    </button>
                   )
                 }
                 const { meeting } = item

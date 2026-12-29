@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useSyncExternalStore } from "react"
 import { actualMin } from "@/lib/planning/calc"
 import { newId, buildSeed } from "@/lib/planning/demo"
 import { shiftWeek, todayDayIndex, weekKeyOf } from "@/lib/planning/dates"
@@ -8,12 +8,35 @@ import type { NewEntryInput, PlanEntry, PlanningState, StatCell, UnplannedEntry,
 
 type UnplannedDraft = Omit<UnplannedEntry, "id">
 
-export function usePlanningStore() {
-  const [today] = useState(() => {
+// One module-level store: «Планирование» and «Календарь» read the same plan, and it survives switching sections.
+let shared: { today: { key: string; day: number }; state: PlanningState } | null = null
+const listeners = new Set<() => void>()
+
+function sharedStore() {
+  if (!shared) {
     const now = new Date()
-    return { key: weekKeyOf(now), day: todayDayIndex(now) }
-  })
-  const [state, setState] = useState<PlanningState>(() => buildSeed(today.key, today.day))
+    const today = { key: weekKeyOf(now), day: todayDayIndex(now) }
+    shared = { today, state: buildSeed(today.key, today.day) }
+  }
+  return shared
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+const setState = (updater: (prev: PlanningState) => PlanningState) => {
+  const store = sharedStore()
+  store.state = updater(store.state)
+  listeners.forEach((listener) => listener())
+}
+
+const getSnapshot = () => sharedStore().state
+
+export function usePlanningStore() {
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const today = sharedStore().today
 
   const defaultMeta = (weekKey: string): WeekMeta =>
     weekKey < today.key
