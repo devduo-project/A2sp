@@ -90,7 +90,7 @@ export function CalendarEmployeesPicker({
           ))}
         </ul>
       ) : (
-        <p className="cal-people-note">Календари не выбраны. Вы видите только свои дела.</p>
+        <p className="cal-people-note">Календари не выбраны. Вы видите только свои дела. Выберите сотрудника, чтобы увидеть только его занятость.</p>
       )}
 
       {selectedIds.length > 0 && STATUS_TEXT[status] && (

@@ -103,6 +103,11 @@ export function CalendarPage({
     : busy.length === 0 ? "empty"
     : "ready"
 
+  // While employees are selected the calendar shows only their schedule: the current user's own tasks and meetings are hidden.
+  const viewingEmployees = activeIds.length > 0
+  const visibleTasks = useMemo(() => (viewingEmployees ? [] : taskRows), [viewingEmployees, taskRows])
+  const visibleMeetings = useMemo(() => (viewingEmployees ? [] : meetings), [viewingEmployees, meetings])
+
   const goTo = (date: Date) => {
     setSelected(date)
     setMiniMonth(date)
@@ -210,8 +215,8 @@ export function CalendarPage({
           {view === "month" ? (
             <CalendarMonthGrid
               selected={selected}
-              tasks={taskRows}
-              meetings={meetings}
+              tasks={visibleTasks}
+              meetings={visibleMeetings}
               busy={busy}
               showTasks={showTasks}
               showMeetings={showMeetings}
@@ -225,8 +230,8 @@ export function CalendarPage({
               key={view}
               days={days}
               selected={selected}
-              tasks={taskRows}
-              meetings={meetings}
+              tasks={visibleTasks}
+              meetings={visibleMeetings}
               busy={busy}
               showTasks={showTasks}
               showMeetings={showMeetings}
