@@ -44,14 +44,18 @@
 .cal-people-head h3 { margin: 0; color: var(--muted-foreground); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .cal-people-count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary); color: var(--primary-foreground); font-size: 11px; font-weight: 700; }
 .cal-people-trigger { width: 100%; background: oklch(1 0 0 / .7); }
-.cal-people-popover { width: 260px; padding: 8px; }
-.cal-people-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--input); border-radius: 10px; }
-.cal-people-search svg { flex: none; width: 15px; height: 15px; color: var(--muted-foreground); }
-.cal-people-search input { flex: 1; min-width: 0; height: 34px; border: 0; background: transparent; font-size: 14px; outline: none; }
+.cal-people-popover { width: 260px; padding: 8px; background: #fff; border: 1px solid oklch(.82 .02 255); box-shadow: 0 12px 32px oklch(.25 .05 255 / .22), 0 2px 6px oklch(.25 .05 255 / .12); opacity: 1; backdrop-filter: none; }
+.cal-people-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid oklch(.78 .02 255); border-radius: 10px; background: #fff; }
+.cal-people-search svg { flex: none; width: 15px; height: 15px; color: oklch(.4 .03 255); }
+.cal-people-search input { flex: 1; min-width: 0; height: 34px; border: 0; background: transparent; color: oklch(.2 .04 255); font-size: 14px; outline: none; }
+.cal-people-search input::placeholder { color: oklch(.5 .03 255); }
+.cal-people-popover .cal-check-row:hover { background: oklch(.94 .02 255); }
+.cal-people-checkbox { flex: none; width: 18px; height: 18px; border: 2px solid oklch(.4 .05 255); background: #fff; }
+.cal-people-checkbox[data-state="checked"] { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
 .cal-people-search:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
 .cal-people-list { display: flex; flex-direction: column; gap: 1px; max-height: 260px; margin-top: 6px; overflow-y: auto; }
 .cal-people-row { padding: 6px 8px; }
-.cal-people-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-people-name { color: oklch(.2 .04 255); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-people-note { margin: 0; padding: 4px; color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
 .cal-people-note.is-error { color: oklch(.55 .2 27); }
 .cal-people-note button { border: 0; background: transparent; color: var(--ring); font-weight: 600; text-decoration: underline; cursor: pointer; }
