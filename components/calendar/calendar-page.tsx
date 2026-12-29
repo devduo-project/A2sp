@@ -16,6 +16,9 @@ import { CalendarSidebar } from "@/components/calendar/calendar-sidebar"
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid"
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar"
 import { MeetingDetailsDialog, MeetingFormDialog, type MeetingDraft } from "@/components/calendar/meeting-dialog"
+import { PlanSlotDialog } from "@/components/calendar/plan-slot-dialog"
+import { usePlanningStore } from "@/components/planning/use-planning-store"
+import { planSlots, type PlanSlot } from "@/lib/planning/calendar-sync"
 import {
   addDays,
   daysForView,
@@ -65,6 +68,8 @@ export function CalendarPage({
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [showTasks, setShowTasks] = useState(true)
   const [showMeetings, setShowMeetings] = useState(true)
+  const [showPlans, setShowPlans] = useState(true)
+  const [openedPlan, setOpenedPlan] = useState<PlanSlot | null>(null)
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<number[]>([])
   const [meetings, setMeetings] = useState<Meeting[]>(seedMeetings)
   const [meetingForm, setMeetingForm] = useState<MeetingDraft | null>(null)
@@ -107,6 +112,16 @@ export function CalendarPage({
   const viewingEmployees = activeIds.length > 0
   const visibleTasks = useMemo(() => (viewingEmployees ? [] : taskRows), [viewingEmployees, taskRows])
   const visibleMeetings = useMemo(() => (viewingEmployees ? [] : meetings), [viewingEmployees, meetings])
+
+  // Every task in «Планирование» books a slot on its day; slots flow around meetings and follow any plan change.
+  const { entries: planEntries, weekMeta: planWeekMeta, metaOf: planMetaOf } = usePlanningStore()
+  const planSlotList = useMemo(() => {
+    const draftWeeks = new Set(planEntries.map((entry) => entry.weekKey).filter((weekKey) => planMetaOf(weekKey).state === "draft"))
+    return planSlots(planEntries, meetings, draftWeeks)
+    // planMetaOf is recreated each render; planWeekMeta is the state it reads from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planEntries, planWeekMeta, meetings])
+  const visiblePlans = useMemo(() => (viewingEmployees ? [] : planSlotList), [viewingEmployees, planSlotList])
 
   const goTo = (date: Date) => {
     setSelected(date)
@@ -180,11 +195,13 @@ export function CalendarPage({
           selected={selected}
           showTasks={showTasks}
           showMeetings={showMeetings}
+          showPlans={showPlans}
           canCreateTask={Boolean(storageLead)}
           onMonthChange={setMiniMonth}
           onSelect={goTo}
           onShowTasks={setShowTasks}
           onShowMeetings={setShowMeetings}
+          onShowPlans={setShowPlans}
           onCreateTask={() => setCreateTaskOpen(true)}
           onCreateMeeting={() => setMeetingForm(emptyDraft(selected))}
           people={{
@@ -217,12 +234,15 @@ export function CalendarPage({
               selected={selected}
               tasks={visibleTasks}
               meetings={visibleMeetings}
+              plans={visiblePlans}
               busy={busy}
               showTasks={showTasks}
               showMeetings={showMeetings}
+              showPlans={showPlans}
               onSelectDay={setSelected}
               onOpenTask={openTask}
               onOpenMeeting={(meeting) => setOpenedMeetingId(meeting.id)}
+              onOpenPlan={setOpenedPlan}
               onQuickCreate={(day, point) => setQuickCreate({ day, ...point })}
             />
           ) : (
@@ -232,12 +252,15 @@ export function CalendarPage({
               selected={selected}
               tasks={visibleTasks}
               meetings={visibleMeetings}
+              plans={visiblePlans}
               busy={busy}
               showTasks={showTasks}
               showMeetings={showMeetings}
+              showPlans={showPlans}
               onSelectDay={setSelected}
               onOpenTask={openTask}
               onOpenMeeting={(meeting) => setOpenedMeetingId(meeting.id)}
+              onOpenPlan={setOpenedPlan}
               onCreateAt={(day, time) => setMeetingForm(emptyDraft(day, time))}
             />
           )}
@@ -258,6 +281,7 @@ export function CalendarPage({
       )}
 
       {meetingForm && <MeetingFormDialog key={meetingForm.id ?? "new"} draft={meetingForm} onClose={() => setMeetingForm(null)} onSave={saveMeeting} />}
+      {openedPlan && <PlanSlotDialog slot={openedPlan} onClose={() => setOpenedPlan(null)} />}
       {openedMeeting && <MeetingDetailsDialog meeting={openedMeeting} onClose={() => setOpenedMeetingId(null)} onEdit={editOpenedMeeting} onDelete={() => deleteMeeting(openedMeeting.id)} />}
 
       {createTaskOpen && storageLead && (

@@ -3,7 +3,8 @@
 import { isSameDay, meetingsOnDay, monthGridDays, PROTOTYPE_TODAY, tasksOnDay, weekdayShortNames, type Meeting } from "@/lib/calendar"
 import type { TaskRow } from "@/lib/task-list"
 import { cn } from "@/lib/utils"
-import { BusyChip, MeetingChip, OverflowPopover, TaskChip } from "@/components/calendar/calendar-events"
+import { BusyChip, MeetingChip, OverflowPopover, PlanChip, TaskChip } from "@/components/calendar/calendar-events"
+import { planSlotsOnDay, type PlanSlot } from "@/lib/planning/calendar-sync"
 import { busyOnDay, type BusyBlock } from "@/lib/calendar-availability"
 
 const MAX_VISIBLE = 3
@@ -12,23 +13,29 @@ export function CalendarMonthGrid({
   selected,
   tasks,
   meetings,
+  plans,
   busy,
   showTasks,
   showMeetings,
+  showPlans,
   onSelectDay,
   onOpenTask,
   onOpenMeeting,
+  onOpenPlan,
   onQuickCreate,
 }: {
   selected: Date
   tasks: TaskRow[]
   meetings: Meeting[]
+  plans: PlanSlot[]
   busy: BusyBlock[]
   showTasks: boolean
   showMeetings: boolean
+  showPlans: boolean
   onSelectDay: (day: Date) => void
   onOpenTask: (row: TaskRow) => void
   onOpenMeeting: (meeting: Meeting) => void
+  onOpenPlan: (slot: PlanSlot) => void
   onQuickCreate: (day: Date, point: { x: number; y: number }) => void
 }) {
   const days = monthGridDays(selected)
@@ -44,11 +51,13 @@ export function CalendarMonthGrid({
           const dayTasks = showTasks ? tasksOnDay(tasks, day) : []
           const dayMeetings = showMeetings ? meetingsOnDay(meetings, day) : []
           const dayBusy = busyOnDay(busy, day).filter((block) => (block.kind === "task" ? showTasks : showMeetings))
-          const total = dayTasks.length + dayMeetings.length + dayBusy.length
+          const dayPlans = showPlans ? planSlotsOnDay(plans, day) : []
+          const total = dayTasks.length + dayMeetings.length + dayPlans.length + dayBusy.length
           const visibleTasks = dayTasks.slice(0, MAX_VISIBLE)
           const visibleMeetings = dayMeetings.slice(0, Math.max(0, MAX_VISIBLE - visibleTasks.length))
-          const visibleBusy = dayBusy.slice(0, Math.max(0, MAX_VISIBLE - visibleTasks.length - visibleMeetings.length))
-          const hidden = total - visibleTasks.length - visibleMeetings.length - visibleBusy.length
+          const visiblePlans = dayPlans.slice(0, Math.max(0, MAX_VISIBLE - visibleTasks.length - visibleMeetings.length))
+          const visibleBusy = dayBusy.slice(0, Math.max(0, MAX_VISIBLE - visibleTasks.length - visibleMeetings.length - visiblePlans.length))
+          const hidden = total - visibleTasks.length - visibleMeetings.length - visiblePlans.length - visibleBusy.length
           return (
             <div
               key={day.toISOString()}
@@ -67,8 +76,9 @@ export function CalendarMonthGrid({
               <span className={cn("cal-month-number", isSameDay(day, PROTOTYPE_TODAY) && "is-today")}>{day.getDate() === 1 ? `${day.getDate()} ${day.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "")}` : day.getDate()}</span>
               {visibleTasks.map((row) => <TaskChip key={row.key} row={row} onOpen={onOpenTask} />)}
               {visibleMeetings.map((meeting) => <MeetingChip key={meeting.id} meeting={meeting} onOpen={onOpenMeeting} />)}
+              {visiblePlans.map((slot) => <PlanChip key={slot.id} slot={slot} onOpen={onOpenPlan} />)}
               {visibleBusy.map((block) => <BusyChip key={block.key} block={block} />)}
-              {hidden > 0 && <OverflowPopover day={day} hidden={hidden} tasks={dayTasks} meetings={dayMeetings} busy={dayBusy} onOpenTask={onOpenTask} onOpenMeeting={onOpenMeeting} />}
+              {hidden > 0 && <OverflowPopover day={day} hidden={hidden} tasks={dayTasks} meetings={dayMeetings} plans={dayPlans} busy={dayBusy} onOpenTask={onOpenTask} onOpenMeeting={onOpenMeeting} onOpenPlan={onOpenPlan} />}
             </div>
           )
         })}

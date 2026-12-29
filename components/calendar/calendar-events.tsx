@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { EmployeeAvatar } from "@/components/org/employee-avatar"
 import { BUSY_LABEL, busyLabel, type BusyBlock, type CalendarEmployee } from "@/lib/calendar-availability"
 import { formatFullDay, type Meeting } from "@/lib/calendar"
+import type { PlanSlot } from "@/lib/planning/calendar-sync"
 import { formatDueTime, isCompleted, type TaskRow } from "@/lib/task-list"
 import { cn } from "@/lib/utils"
 
@@ -25,6 +26,16 @@ export function MeetingChip({ meeting, onOpen }: { meeting: Meeting; onOpen: (me
     <button type="button" className="cal-chip cal-chip-meeting" onClick={(event) => { event.stopPropagation(); onOpen(meeting) }} title={`Встреча: ${meeting.title}, ${meeting.start} – ${meeting.end}`}>
       <span className="cal-chip-time">{meeting.start}</span>
       <span className="cal-chip-text">{meeting.title}</span>
+    </button>
+  )
+}
+
+export function PlanChip({ slot, onOpen }: { slot: PlanSlot; onOpen: (slot: PlanSlot) => void }) {
+  return (
+    <button type="button" className={cn("cal-chip cal-chip-plan", slot.done && "is-done")} onClick={(event) => { event.stopPropagation(); onOpen(slot) }} title={`Из планирования: ${slot.title}, ${slot.start} – ${slot.end}`}>
+      {slot.done && <Check aria-hidden="true" />}
+      <span className="cal-chip-time">{slot.start}</span>
+      <span className="cal-chip-text">{slot.title}</span>
     </button>
   )
 }
@@ -50,17 +61,21 @@ export function OverflowPopover({
   hidden,
   tasks,
   meetings,
+  plans = [],
   busy = [],
   onOpenTask,
   onOpenMeeting,
+  onOpenPlan,
 }: {
   day: Date
   hidden: number
   tasks: TaskRow[]
   meetings: Meeting[]
+  plans?: PlanSlot[]
   busy?: BusyBlock[]
   onOpenTask: (row: TaskRow) => void
   onOpenMeeting: (meeting: Meeting) => void
+  onOpenPlan?: (slot: PlanSlot) => void
 }) {
   return (
     <Popover>
@@ -72,6 +87,7 @@ export function OverflowPopover({
         <div className="cal-overflow-list">
           {tasks.map((row) => <TaskChip key={row.key} row={row} onOpen={onOpenTask} />)}
           {meetings.map((meeting) => <MeetingChip key={meeting.id} meeting={meeting} onOpen={onOpenMeeting} />)}
+          {onOpenPlan && plans.map((slot) => <PlanChip key={slot.id} slot={slot} onOpen={onOpenPlan} />)}
           {busy.map((block) => <BusyChip key={block.key} block={block} />)}
         </div>
       </PopoverContent>

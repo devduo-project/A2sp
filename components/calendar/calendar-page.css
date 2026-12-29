@@ -1,4 +1,4 @@
-.cal-page { --cal-task: #6b46c1; --cal-task-soft: #efe9fb; --cal-meeting: #1f7a4d; --cal-meeting-soft: #e3f4ea; display: flex; gap: 20px; height: calc(100vh - 68px); min-height: 560px; color: var(--primary); }
+.cal-page { --cal-task: #6b46c1; --cal-task-soft: #efe9fb; --cal-meeting: #1f7a4d; --cal-meeting-soft: #e3f4ea; --cal-plan: #b45309; --cal-plan-soft: #fdf0dc; display: flex; gap: 20px; height: calc(100vh - 68px); min-height: 560px; color: var(--primary); }
 
 /* Sidebar */
 .cal-sidebar { display: flex; flex: none; flex-direction: column; gap: 20px; width: 248px; }
@@ -35,6 +35,8 @@
 .cal-filter svg { width: 16px; height: 16px; }
 .cal-filter-task svg { color: var(--cal-task); }
 .cal-filter-meeting svg { color: var(--cal-meeting); }
+.cal-filter-plan svg { color: var(--cal-plan); }
+.cal-filter-plan [data-slot="checkbox"][data-state="checked"] { background: var(--cal-plan); border-color: var(--cal-plan); }
 .cal-filter-task [data-slot="checkbox"][data-state="checked"] { background: var(--cal-task); border-color: var(--cal-task); }
 .cal-filter-meeting [data-slot="checkbox"][data-state="checked"] { background: var(--cal-meeting); border-color: var(--cal-meeting); }
 
@@ -128,6 +130,10 @@
 .cal-meeting:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; z-index: 3; }
 .cal-meeting-title { overflow: hidden; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; }
 .cal-meeting-time { opacity: .9; font-size: 11px; white-space: nowrap; }
+.cal-meeting.cal-plan { border-left-color: color-mix(in oklab, var(--cal-plan) 70%, black); background: var(--cal-plan); }
+.cal-meeting.cal-plan.is-draft { border: 1.5px dashed var(--cal-plan); border-left-width: 3px; background: var(--cal-plan-soft); color: var(--cal-plan); box-shadow: none; }
+.cal-meeting.cal-plan.is-done { background: color-mix(in oklab, var(--cal-plan) 45%, white); }
+.cal-meeting.cal-plan.is-done .cal-meeting-title { text-decoration: line-through; }
 .cal-meeting.is-compact { flex-direction: row; align-items: baseline; gap: 6px; padding: 2px 8px; }
 .cal-meeting.is-compact .cal-meeting-title { white-space: nowrap; }
 
@@ -138,6 +144,8 @@
 .cal-chip svg { flex: none; width: 12px; height: 12px; }
 .cal-chip-task { background: var(--cal-task); }
 .cal-chip-meeting { background: var(--cal-meeting); }
+.cal-chip-plan { background: var(--cal-plan); }
+.cal-chip-plan.is-done { background: color-mix(in oklab, var(--cal-plan) 45%, white); }
 .cal-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-chip-time { flex: none; opacity: .85; font-size: 11px; font-weight: 500; }
 .cal-chip-meeting .cal-chip-time { opacity: 1; font-weight: 700; }
