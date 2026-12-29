@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Archive, ArchiveRestore, Check, CheckCircle2, Copy, Link2, ListChecks, MoreVertical, Pencil, X } from "lucide-react"
+import { Archive, ArchiveRestore, Check, CheckCircle2, ChevronRight, Copy, Link2, ListChecks, MoreVertical, Pencil, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
@@ -135,6 +135,8 @@ export function TaskTitleCell({
   actions,
   onSaveTitle,
   onCancelEdit,
+  expanded,
+  onToggleSeries,
 }: {
   row: TaskRow
   editing: boolean
@@ -142,6 +144,8 @@ export function TaskTitleCell({
   actions: TaskRowActions
   onSaveTitle: (row: TaskRow, title: string) => void
   onCancelEdit: () => void
+  expanded?: boolean
+  onToggleSeries?: () => void
 }) {
   const title = row.title || "Без названия"
   const createdLabel = formatCreatedAt(row.createdAt)
@@ -150,6 +154,11 @@ export function TaskTitleCell({
   return (
     <div className="tasks-title-cell">
       <TaskActionsMenu row={row} actions={actions} />
+      {row.series && onToggleSeries && (
+        <button type="button" className="tasks-series-toggle" aria-expanded={expanded} aria-label={expanded ? "Скрыть выполнения серии" : `Показать выполнения серии (${row.series.count})`} onClick={onToggleSeries}>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      )}
       <div className="tasks-title-body">
         {editing ? (
           <TitleEditor initial={row.title} onSave={(value) => onSaveTitle(row, value)} onCancel={onCancelEdit} />
@@ -170,7 +179,11 @@ export function TaskTitleCell({
             >
               {title}
             </button>
+            {row.series && <span className="tasks-series-badge">Повторяется</span>}
           </div>
+        )}
+        {row.series && (
+          <span className="tasks-series-schedule">{row.series.scheduleLabel}</span>
         )}
         {createdLabel && (
           <time className="tasks-created-at" dateTime={row.createdAt} title="Дата постановки задачи" suppressHydrationWarning>

@@ -7,6 +7,8 @@ import { toast } from "sonner"
 import { getAllTasks } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
+import { OccurrenceDialog } from "@/components/tasks/occurrence-dialog"
+import "@/components/tasks/task-occurrences.css"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
 import { getCalendarEmployees, getEmployeeAvailability } from "@/app/actions/calendar-availability"
 import type { AvailabilityStatus } from "@/components/calendar/calendar-employees-picker"
@@ -77,6 +79,7 @@ export function CalendarPage({
   const [quickCreate, setQuickCreate] = useState<QuickCreate | null>(null)
   const [createTaskOpen, setCreateTaskOpen] = useState(false)
   const [openedTaskId, setOpenedTaskId] = useState<number | null>(null)
+  const [openedSeries, setOpenedSeries] = useState<{ row: TaskRow; date?: string } | null>(null)
   const [subtaskOverrides, setSubtaskOverrides] = useState<Record<string, Subtask[]>>({})
   const [workspaceData, setWorkspaceData] = useState<Record<number, TaskWorkspaceData>>({})
 
@@ -185,7 +188,10 @@ export function CalendarPage({
     setOpenedMeetingId(null)
   }
 
-  const openTask = (row: TaskRow) => { if (typeof row.id === "number") setOpenedTaskId(row.id) }
+  const openTask = (row: TaskRow) => {
+    if (row.recurrence) setOpenedSeries({ row, date: row.occurrenceDate })
+    else if (typeof row.id === "number") setOpenedTaskId(row.id)
+  }
 
   return (
     <section className="cal-page" aria-label="Календарь">
@@ -295,6 +301,15 @@ export function CalendarPage({
         />
       )}
 
+      {openedSeries && (
+        <OccurrenceDialog
+          key={`${openedSeries.row.key}@${openedSeries.date ?? ""}`}
+          row={openedSeries.row}
+          initialDate={openedSeries.date}
+          onClose={() => setOpenedSeries(null)}
+          onOpenEntity={(entity) => { setOpenedSeries(null); if (entity.kind === "lead") onOpenLead(entity.id); else onOpenDeal(entity.id) }}
+        />
+      )}
       {openedItem && openedWorkspace && (
         <TaskDetailDialog
           key={openedItem.id}

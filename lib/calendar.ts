@@ -88,11 +88,17 @@ export const weekdayShortNames = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб"
 export const monthNames = Array.from({ length: 12 }, (_, month) => capitalize(monthOnly.format(new Date(2026, month, 1))))
 
 export function tasksOnDay(rows: TaskRow[], day: Date): TaskRow[] {
-  return rows.filter((row) => {
-    if (row.recurrence) return occursOn(row.recurrence, day)
+  const result: TaskRow[] = []
+  for (const row of rows) {
+    if (row.recurrence) {
+      // Every occurrence is its own chip on its own day, never one long event.
+      if (row.occursOn ? row.occursOn(day) : occursOn(row.recurrence, day)) result.push({ ...row, occurrenceDate: toIsoDay(day) })
+      continue
+    }
     const due = parseDay(row.dueDate)
-    return due !== null && isSameDay(due, day)
-  })
+    if (due !== null && isSameDay(due, day)) result.push(row)
+  }
+  return result
 }
 
 export function meetingsOnDay(meetings: Meeting[], day: Date): Meeting[] {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import useSWR from "swr"
 import {
   Archive,
@@ -20,6 +20,8 @@ import { toast } from "sonner"
 import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
+import { OccurrenceDialog } from "@/components/tasks/occurrence-dialog"
+import { OccurrenceTimeline } from "@/components/tasks/occurrence-parts"
 import { TaskDetailDialog } from "@/components/tasks/task-detail-dialog"
 import { DeadlineFilter, ExecutorFilter } from "@/components/tasks/task-filters"
 import { UnitFilter } from "@/components/tasks/unit-picker"
@@ -48,11 +50,14 @@ import {
   type TaskFilters,
   type TaskRow,
 } from "@/lib/task-list"
+import { useOccurrenceStore } from "@/lib/task-occurrence-store"
+import { buildOccurrences, occurrenceMatcher, summarizeSeries } from "@/lib/task-occurrences"
 import type { TaskSchedule } from "@/lib/task-schedule"
 import { seedSubtasks, subtaskProgress, type Subtask } from "@/lib/task-subtasks"
 import { seedComments, type TaskWorkspaceData } from "@/lib/task-workspace"
 import { cn } from "@/lib/utils"
 import "@/components/tasks/tasks-page.css"
+import "@/components/tasks/task-occurrences.css"
 
 type TasksView = "list" | "board" | "gantt"
 
@@ -70,10 +75,11 @@ function FilterSelect({ label, value, options, onChange }: { label: string; valu
 
 function DeadlineCell({ row }: { row: TaskRow }) {
   if (row.recurrence) {
+    const time = formatDueTime(row.dueDate)
     return (
       <div className="tasks-deadline">
-        <span className="tasks-recurrence"><Repeat aria-hidden="true" /><span>{describeRecurrence(row.recurrence)}</span></span>
-        <span className="tasks-deadline-sub">С {formatDay(row.recurrence.startDate)}</span>
+        <span className="tasks-recurrence"><Repeat aria-hidden="true" /><span>{row.series?.scheduleLabel ?? describeRecurrence(row.recurrence)}</span></span>
+        <span className="tasks-deadline-sub">{row.series ? `Ближайший срок: ${formatDay(row.dueDate)}${time ? `, ${time}` : ""}` : `С ${formatDay(row.recurrence.startDate)}`}</span>
       </div>
     )
   }
@@ -171,21 +177,33 @@ export function TasksPage({
     setWorkspaceData((current) => ({ ...current, [taskId]: patch(current[taskId] ?? seed) }))
 
   const [showArchive, setShowArchive] = useState(false)
+  const occurrenceStore = useOccurrenceStore()
+  const [openedSeries, setOpenedSeries] = useState<{ key: string; date?: string } | null>(null)
+  const [expandedSeries, setExpandedSeries] = useState<string[]>([])
 
   const allRows = useMemo<TaskRow[]>(() => {
     return [...(items ?? []), ...copies]
       .map(regularRow)
       .map((row) => {
         const schedule = scheduleOverrides[row.key]
-        return {
+        const next = {
           ...row,
           title: titleOverrides[row.key] ?? row.title,
           status: statusOverrides[row.key] ?? row.status,
           ...(schedule ? { startDate: schedule.start, dueDate: schedule.due } : {}),
         }
+        if (!next.recurrence) return next
+        // A series has no status or deadline of its own: both come from its current occurrence.
+        const summary = summarizeSeries(next, buildOccurrences(next, occurrenceStore.state), occurrenceStore.state)
+        return summary ? { ...next, status: summary.status, dueDate: summary.deadline, series: summary, occursOn: occurrenceMatcher(next, occurrenceStore.state) } : next
       })
       .sort((a, b) => (Date.parse(b.createdAt) - Date.parse(a.createdAt)) * (createdSort === "desc" ? 1 : -1))
-  }, [items, copies, titleOverrides, statusOverrides, scheduleOverrides, createdSort])
+  }, [items, copies, titleOverrides, statusOverrides, scheduleOverrides, createdSort, occurrenceStore.state])
+  const seriesRow = useMemo(() => {
+    const target = openedSeries ?? (openedKey === null ? null : { key: `task-${openedKey}` })
+    const found = target ? allRows.find((row) => row.key === target.key && row.recurrence) : undefined
+    return found && target ? { row: found, date: "date" in target ? target.date : undefined } : null
+  }, [allRows, openedSeries, openedKey])
 
   const activeRows = useMemo(() => allRows.filter((row) => !archivedKeys.includes(row.key)), [allRows, archivedKeys])
   const archivedRows = useMemo(() => allRows.filter((row) => archivedKeys.includes(row.key)), [allRows, archivedKeys])
@@ -221,15 +239,30 @@ export function TasksPage({
     return { seed, relatedTasks, data: workspaceData[openedItem.id] ?? seed }
   }, [openedItem, items, copies, titleOverrides, workspaceData])
 
-  const openRow = (row: TaskRow) => setOpenedKey(row.id as number)
+  const openRow = (row: TaskRow, date?: string) => {
+    if (row.recurrence) setOpenedSeries({ key: row.key, date })
+    else setOpenedKey(row.id as number)
+  }
 
   const rowActions: TaskRowActions = {
-    onOpen: openRow,
+    onOpen: (row) => openRow(row),
     onComplete: (row) => {
+      if (row.recurrence) {
+        openRow(row)
+        toast("У повторяющейся задачи статус меняется для каждого выполнения отдельно")
+        return
+      }
       setStatusOverrides((current) => ({ ...current, [row.key]: COMPLETED_STATUS }))
       toast.success("Задача отмечена выполненной")
     },
-    onSetStatus: (row, status) => setLocalStatus(row.key, status),
+    onSetStatus: (row, status) => {
+      if (row.recurrence) {
+        openRow(row)
+        toast("У повторяющейся задачи статус меняется для каждого выполнения отдельно")
+        return
+      }
+      setLocalStatus(row.key, status)
+    },
     onRename: (row) => setEditingKey(row.key),
     onArchive: (row) => {
       setArchivedKeys((current) => [...current, row.key])
@@ -400,9 +433,19 @@ export function TasksPage({
             </thead>
             <tbody>
               {visible.map((row) => (
-                <tr key={row.key} className={cn(isCompleted(row.status) && "is-done")}>
+                <Fragment key={row.key}>
+                <tr className={cn(isCompleted(row.status) && "is-done")}>
                   <td className="col-title">
-                    <TaskTitleCell row={row} editing={editingKey === row.key} subtasks={subtaskProgress(getSubtasks(row.key))} actions={listActions} onSaveTitle={saveTitle} onCancelEdit={() => setEditingKey(null)} />
+                    <TaskTitleCell
+                      row={row}
+                      editing={editingKey === row.key}
+                      subtasks={subtaskProgress(getSubtasks(row.key))}
+                      actions={listActions}
+                      onSaveTitle={saveTitle}
+                      onCancelEdit={() => setEditingKey(null)}
+                      expanded={expandedSeries.includes(row.key)}
+                      onToggleSeries={() => setExpandedSeries((current) => (current.includes(row.key) ? current.filter((key) => key !== row.key) : [...current, row.key]))}
+                    />
                   </td>
                   <td className="col-status"><span className="tasks-status" data-status={row.status}>{taskStatusLabel(row.status)}</span></td>
                   <td className="col-deadline"><DeadlineCell row={row} /></td>
@@ -416,6 +459,14 @@ export function TasksPage({
                     )}
                   </td>
                 </tr>
+                {row.series && expandedSeries.includes(row.key) && (
+                  <tr className="tasks-occ-row">
+                    <td colSpan={5}>
+                      <OccurrenceTimeline occurrences={buildOccurrences(row, occurrenceStore.state)} onOpen={(occurrence) => openRow(row, occurrence.date)} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -439,7 +490,16 @@ export function TasksPage({
           onCreated={() => { void mutate() }}
         />
       )}
-      {openedItem && openedWorkspace && (
+      {seriesRow && (
+        <OccurrenceDialog
+          key={`${seriesRow.row.key}@${seriesRow.date ?? ""}`}
+          row={seriesRow.row}
+          initialDate={seriesRow.date}
+          onClose={() => { setOpenedSeries(null); setOpenedKey(null) }}
+          onOpenEntity={(entity) => { setOpenedSeries(null); setOpenedKey(null); if (entity.kind === "lead") onOpenLead(entity.id); else onOpenDeal(entity.id) }}
+        />
+      )}
+      {openedItem && openedWorkspace && !seriesRow && (
         <TaskDetailDialog
           key={openedItem.id}
           item={openedItem}

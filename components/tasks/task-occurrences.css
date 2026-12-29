@@ -1,0 +1,147 @@
+.occ, .occ-edit, .tasks-occ-row { --occ-line: color-mix(in oklab, var(--primary) 12%, white); --occ-recur: oklch(0.5 0.17 295); --occ-ok: oklch(0.55 0.14 155); }
+
+/* Right-side panel over the dimmed list, like the task card in the mockup */
+.occ { position: fixed; top: 16px; right: 16px; bottom: 16px; left: auto; width: min(980px, calc(100vw - 32px)); max-width: none; height: auto; translate: none; transform: none; display: flex; flex-direction: column; gap: 0; padding: 0; border: 1px solid var(--occ-line); border-radius: 22px; background: oklch(0.99 0.006 250); box-shadow: 0 24px 64px color-mix(in oklab, var(--primary) 28%, transparent); overflow: hidden; color: var(--primary); }
+.occ-head { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px 12px; flex: none; }
+.occ-head-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: color-mix(in oklab, var(--ring) 12%, white); color: var(--ring); }
+.occ-head-icon svg { width: 24px; height: 24px; }
+.occ-head-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.occ-head-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.occ-title { margin: 0; color: var(--primary); font-size: 22px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.occ-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: color-mix(in oklab, var(--occ-recur) 14%, white); color: var(--occ-recur); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.occ-badge svg { width: 12px; height: 12px; }
+.occ-sub { margin: 0; color: var(--primary); font-size: 14px; font-weight: 500; }
+.occ-phase { font-weight: 700; }
+.occ-phase.is-current { color: var(--ring); }
+.occ-phase.is-done { color: var(--occ-ok); }
+.occ-phase.is-upcoming, .occ-phase.is-skipped { color: var(--muted-foreground); }
+.occ-head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+
+.occ-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 0 22px 8px; padding: 8px 12px; border-radius: 10px; background: color-mix(in oklab, var(--occ-recur) 9%, white); color: var(--primary); font-size: 13px; flex: none; }
+
+.occ-tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+.occ-tab-list { justify-content: flex-start; gap: 4px; height: auto; padding: 0 22px; border-bottom: 1px solid var(--occ-line); border-radius: 0; background: transparent; flex: none; }
+.occ-tab-list [role="tab"] { flex: none; height: auto; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--primary); font-size: 14px; font-weight: 500; box-shadow: none; }
+.occ-tab-list [role="tab"][data-state="active"] { border-bottom-color: var(--ring); background: transparent; color: var(--ring); font-weight: 600; box-shadow: none; }
+.occ-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 22px 22px; }
+.occ-scroll[hidden] { display: none; }
+.occ-stack { display: flex; flex-direction: column; gap: 14px; }
+
+.occ-info { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-radius: 14px; background: color-mix(in oklab, var(--ring) 8%, white); }
+.occ-info-cell { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px 16px; }
+.occ-info-cell + .occ-info-cell { border-left: 1px solid var(--occ-line); }
+.occ-info-cell > svg { width: 22px; height: 22px; flex: none; color: var(--ring); }
+.occ-info-cell > span { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.occ-info-cell small { color: var(--muted-foreground); font-size: 12px; }
+.occ-info-cell strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.occ-entity { padding: 0; border: 0; background: transparent; color: var(--ring); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.occ-entity:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.occ-card { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--occ-line); border-radius: 14px; background: white; }
+.occ-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.occ-card-title { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--primary); font-size: 16px; font-weight: 700; }
+.occ-card-title > svg { width: 20px; height: 20px; color: var(--primary); }
+.occ-text { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.occ-muted { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+
+.occ-editor { display: flex; flex-direction: column; gap: 10px; }
+.occ-textarea { min-height: 96px; }
+.occ-drop { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--ring) 40%, white); border-radius: 12px; background: color-mix(in oklab, var(--ring) 5%, white); transition: background-color .15s ease, border-color .15s ease; }
+.occ-drop.is-dragging { border-color: var(--ring); background: color-mix(in oklab, var(--ring) 14%, white); }
+.occ-drop > svg { width: 20px; height: 20px; flex: none; color: var(--ring); }
+.occ-drop-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.occ-drop-text strong { font-size: 14px; font-weight: 600; }
+.occ-drop-text small { color: var(--muted-foreground); font-size: 12px; }
+.occ-editor-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.occ-add-version { align-self: flex-start; }
+
+.occ-file-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.occ-file { display: flex; align-items: center; gap: 10px; min-width: 190px; max-width: 100%; padding: 8px 10px; border: 1px solid var(--occ-line); border-radius: 12px; background: white; }
+.occ-file-tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in oklab, var(--primary) 8%, white); color: var(--muted-foreground); }
+.occ-file-tile svg { width: 18px; height: 18px; }
+.occ-file-tile[data-kind="pdf"] { background: color-mix(in oklab, oklch(0.6 0.22 25) 14%, white); color: oklch(0.52 0.21 25); }
+.occ-file-tile[data-kind="image"] { background: color-mix(in oklab, var(--ring) 14%, white); color: var(--ring); }
+.occ-file-tile[data-kind="sheet"] { background: color-mix(in oklab, var(--occ-ok) 16%, white); color: oklch(0.42 0.11 155); }
+.occ-file-tile[data-kind="doc"] { background: color-mix(in oklab, var(--ring) 10%, white); color: var(--primary); }
+.occ-file-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.occ-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.occ-file-meta { color: var(--muted-foreground); font-size: 12px; }
+.occ-file-remove { display: inline-flex; padding: 3px; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.occ-file-remove:hover { background: color-mix(in oklab, var(--primary) 8%, white); color: var(--primary); }
+.occ-file-remove svg { width: 14px; height: 14px; }
+
+.occ-revisions { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.occ-revision { display: flex; gap: 10px; padding-top: 12px; border-top: 1px solid var(--occ-line); }
+.occ-revision:first-child { padding-top: 0; border-top: 0; }
+.occ-revision-body { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
+.occ-revision-body header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.occ-revision-body time { color: var(--muted-foreground); font-size: 12px; }
+.occ-revision-body p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.occ-version { padding: 0 8px; border-radius: 999px; background: color-mix(in oklab, var(--ring) 12%, white); color: var(--ring); font-size: 11px; font-weight: 600; }
+
+.occ-events { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 10px 12px; list-style: none; border-radius: 10px; background: color-mix(in oklab, var(--primary) 4%, white); font-size: 13px; }
+.occ-events li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.occ-events li > span { font-weight: 600; }
+.occ-events li[data-kind="returned"] > span { color: oklch(0.5 0.17 50); }
+.occ-events small { color: var(--muted-foreground); font-size: 12px; }
+.occ-events p { flex-basis: 100%; margin: 0; }
+.occ-workflow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+.occ-return { display: flex; flex: 1; flex-direction: column; gap: 8px; }
+
+.occ-timeline { display: flex; flex-direction: column; gap: 8px; }
+.occ-timeline-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.occ-entry { display: grid; grid-template-columns: 20px auto auto minmax(0, 1fr) auto auto 16px; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-bottom: 1px solid color-mix(in oklab, var(--occ-line) 80%, transparent); border-radius: 8px; background: transparent; color: var(--primary); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.occ-timeline-list li:last-child .occ-entry { border-bottom: 0; }
+.occ-entry:hover { background: color-mix(in oklab, var(--ring) 6%, white); }
+.occ-entry.is-active { background: color-mix(in oklab, var(--ring) 9%, white); }
+.occ-entry-date { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.occ-entry-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 13px; }
+.occ-entry-who { color: var(--muted-foreground); font-size: 13px; white-space: nowrap; }
+.occ-entry-clip, .occ-entry-go { width: 15px; height: 15px; color: var(--muted-foreground); }
+.occ-entry:not(:has(.occ-entry-clip)) { grid-template-columns: 20px auto auto minmax(0, 1fr) auto 16px; }
+.occ-marker { width: 20px; height: 20px; color: color-mix(in oklab, var(--primary) 30%, white); }
+.occ-marker.is-done { color: var(--occ-ok); }
+.occ-marker.is-current { color: var(--ring); }
+.occ-link { align-self: flex-start; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ring); font-size: 13px; font-weight: 600; cursor: pointer; }
+.occ-link:hover { background: color-mix(in oklab, var(--ring) 8%, white); }
+
+.occ-comments-pane { padding: 0; }
+.occ-comments { flex: 1; min-height: 360px; margin: 16px 22px 22px; }
+
+.tasks-status[data-status="Запланирована"] { background: color-mix(in oklab, var(--primary) 8%, white); color: var(--muted-foreground); }
+.tasks-status[data-status="Пропущена"] { background: color-mix(in oklab, var(--primary) 8%, white); color: var(--muted-foreground); text-decoration: line-through; }
+
+/* Edit dialog */
+.occ-edit { display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.occ-edit-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.occ-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.occ-scope { display: flex; flex-direction: column; gap: 6px; }
+.occ-scope-item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid var(--occ-line); border-radius: 10px; cursor: pointer; }
+.occ-scope-item.is-active { border-color: var(--ring); background: color-mix(in oklab, var(--ring) 6%, white); }
+.occ-scope-item > span { display: flex; flex-direction: column; gap: 1px; }
+.occ-scope-item strong { font-size: 14px; font-weight: 600; }
+.occ-scope-item small { color: var(--muted-foreground); font-size: 12px; }
+.occ-weekdays { display: flex; flex-wrap: wrap; gap: 6px; }
+.occ-weekday { min-width: 38px; padding: 5px 8px; border: 1px solid var(--occ-line); border-radius: 8px; background: white; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.occ-weekday.is-on { border-color: var(--ring); background: var(--ring); color: white; }
+.occ-weekday:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Series row in the list */
+.tasks-series-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--occ-recur, var(--ring)); cursor: pointer; }
+.tasks-series-toggle:hover { background: color-mix(in oklab, var(--ring) 10%, white); }
+.tasks-series-toggle svg { width: 16px; height: 16px; transition: transform .15s ease; }
+.tasks-series-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.tasks-series-badge { display: inline-flex; align-items: center; flex: none; padding: 1px 8px; border-radius: 999px; background: color-mix(in oklab, oklch(0.5 0.17 295) 14%, white); color: oklch(0.5 0.17 295); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.tasks-series-schedule { color: var(--muted-foreground); font-size: 12px; line-height: 1.3; }
+.tasks-occ-row > td { padding: 0 14px 12px 44px; background: color-mix(in oklab, var(--ring) 3%, transparent); }
+.tasks-occ-row:hover { background: transparent; }
+
+@media (max-width: 900px) {
+  .occ { top: 8px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
+  .occ-info { grid-template-columns: 1fr 1fr; }
+  .occ-info-cell:nth-child(3) { border-left: 0; }
+  .occ-entry { grid-template-columns: 20px auto minmax(0, 1fr) 16px; }
+  .occ-entry .tasks-status, .occ-entry-who, .occ-entry-clip { display: none; }
+  .occ-edit-row { grid-template-columns: 1fr; }
+  .occ-comments { margin: 12px; }
+}

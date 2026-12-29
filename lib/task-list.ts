@@ -21,6 +21,11 @@ export type TaskRow = {
   context: TaskContext
   entity: TaskListItem["entity"]
   recurrence: TaskRecurrence | null
+  // Recurring series only: derived from its current occurrence (see lib/task-occurrences).
+  series?: { count: number; status: string; deadline: string; scheduleLabel: string }
+  // Calendar only: the day this chip stands for, and the series' own day matcher once its schedule was edited.
+  occurrenceDate?: string
+  occursOn?: (day: Date) => boolean
 }
 
 export const participationOptions = [
