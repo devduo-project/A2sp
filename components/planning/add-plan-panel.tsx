@@ -10,13 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { DAY_NORM_MIN, dayPlanned, fmtShort } from "@/lib/planning/calc"
-import { categoryMeta, planCategories } from "@/lib/planning/categories"
+import { DAY_NORM_MIN, PLAN_DAY_START_MIN, dayPlanned, fmtShort } from "@/lib/planning/calc"
 import { WEEKDAYS_SHORT, dayDate, dayHeader, formatDue } from "@/lib/planning/dates"
 import { crmTasks, leadOptions } from "@/lib/planning/demo"
-import type { NewEntryInput, PlanCategory, PlanEntry, WeekRelation } from "@/lib/planning/types"
+import type { NewEntryInput, PlanEntry, WeekRelation } from "@/lib/planning/types"
 import { cn } from "@/lib/utils"
-import { CategoryChip, DaySelect, FieldLabel, LoadBar, PlannedTimeSelect, fieldClass } from "./plan-ui"
+import { DaySelect, FieldLabel, IntervalSelect, LoadBar, fieldClass } from "./plan-ui"
 
 interface Staged extends NewEntryInput {
   tempId: string
@@ -24,6 +23,7 @@ interface Staged extends NewEntryInput {
 
 interface CrmForm {
   day: number | null
+  startMin: number
   plannedMin: number
   expected: string
   note: string
@@ -55,9 +55,8 @@ const stepTitles = ["Источник", "Заполнение", "Распред�
 function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }: Props) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [tab, setTab] = useState<"new" | "crm">("new")
-  const [type, setType] = useState<PlanCategory>("metrics")
   const [selectedCrm, setSelectedCrm] = useState<string[]>([])
-  const [form, setForm] = useState({ title: "", expected: "", note: "", day: presetDay as number | null, plannedMin: 60, category: "metrics" as PlanCategory, leadName: "" })
+  const [form, setForm] = useState({ title: "", expected: "", note: "", day: presetDay as number | null, startMin: PLAN_DAY_START_MIN, plannedMin: 60, leadName: "" })
   const [crmForms, setCrmForms] = useState<Record<string, CrmForm>>({})
   const [staged, setStaged] = useState<Staged[]>([])
   const [approved, setApproved] = useState(false)
@@ -82,7 +81,7 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
   )
 
   const updateForm = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }))
-  const crmFormOf = (id: string): CrmForm => crmForms[id] ?? { day: presetDay, plannedMin: crmTasks.find((t) => t.id === id) ? 120 : 60, expected: "", note: "" }
+  const crmFormOf = (id: string): CrmForm => crmForms[id] ?? { day: presetDay, startMin: PLAN_DAY_START_MIN, plannedMin: 120, expected: "", note: "" }
   const updateCrmForm = (id: string, patch: Partial<CrmForm>) => setCrmForms((prev) => ({ ...prev, [id]: { ...crmFormOf(id), ...patch } }))
 
   const goNext = () => {
@@ -97,9 +96,9 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
       if (form.title.trim().length === 0 || form.day === null || form.plannedMin <= 0) return
       setStaged((prev) => [
         ...prev,
-        { tempId: `${Date.now()}`, title: form.title.trim(), category: form.category, source: "own", leadName: form.leadName || undefined, expected: form.expected, note: form.note, day: form.day as number, plannedMin: form.plannedMin },
+        { tempId: `${Date.now()}`, title: form.title.trim(), category: "regular", source: "own", leadName: form.leadName || undefined, expected: form.expected, note: form.note, day: form.day as number, startMin: form.startMin, plannedMin: form.plannedMin },
       ])
-      setForm({ title: "", expected: "", note: "", day: presetDay, plannedMin: 60, category: type, leadName: "" })
+      setForm({ title: "", expected: "", note: "", day: presetDay, startMin: PLAN_DAY_START_MIN, plannedMin: 60, leadName: "" })
     } else {
       const invalid = selectedCrm.some((id) => crmFormOf(id).day === null || crmFormOf(id).plannedMin <= 0)
       if (invalid) return
@@ -107,7 +106,7 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
         const task = crmTasks.find((t) => t.id === id)
         if (!task) return []
         const f = crmFormOf(id)
-        return [{ tempId: `${Date.now()}-${id}`, title: task.title, category: task.category, source: "crm" as const, crmTaskId: task.id, leadName: task.leadName || undefined, assigner: task.assigner, expected: f.expected, note: f.note, day: f.day as number, plannedMin: f.plannedMin }]
+        return [{ tempId: `${Date.now()}-${id}`, title: task.title, category: "regular" as const, source: "crm" as const, crmTaskId: task.id, leadName: task.leadName || undefined, assigner: task.assigner, expected: f.expected, note: f.note, day: f.day as number, startMin: f.startMin, plannedMin: f.plannedMin }]
       })
       setStaged((prev) => [...prev, ...additions])
       setSelectedCrm([])
@@ -171,32 +170,8 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
 
             {tab === "new" ? (
               <div>
-                <p className="mb-2 text-sm font-semibold">Тип записи</p>
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Тип записи">
-                  {planCategories.map((c) => {
-                    const meta = categoryMeta[c]
-                    const Icon = meta.icon
-                    const active = type === c
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => {
-                          setType(c)
-                          updateForm({ category: c })
-                        }}
-                        className={cn("flex items-center gap-2.5 rounded-xl border p-3 text-left text-sm font-medium transition", active ? "border-plan-primary bg-plan-primary-soft/60" : "border-plan-line hover:bg-plan-soft")}
-                      >
-                        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", meta.chip)}>
-                          <Icon className="size-4" aria-hidden="true" />
-                        </span>
-                        {meta.tileLabel}
-                      </button>
-                    )
-                  })}
-                </div>
+                <p className="mb-1 text-sm font-semibold">Новая регулярная задача</p>
+                <p className="text-sm text-plan-muted">Добавьте собственную запись в план: название, день и временной интервал.</p>
               </div>
             ) : (
               <div>
@@ -225,7 +200,6 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
                               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-plan-muted">
                                 <span>Постановщик: {task.assigner}</span>
                                 <span>Срок: {formatDue(due)}</span>
-                                <CategoryChip category={task.category} />
                               </span>
                             </span>
                           </label>
@@ -247,10 +221,6 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
 
         {step === 2 && tab === "new" && (
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <CategoryChip category={form.category} />
-              <span className="text-xs text-plan-muted">Новая запись</span>
-            </div>
             <div>
               <FieldLabel htmlFor="new-title" required>
                 Название задачи
@@ -262,54 +232,35 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
               <FieldLabel htmlFor="new-expected">Продукт задачи</FieldLabel>
               <Textarea id="new-expected" value={form.expected} onChange={(e) => updateForm({ expected: e.target.value })} rows={2} placeholder="Что должно получиться" className={fieldClass} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <FieldLabel htmlFor="new-day" required>
-                  День выполнения
-                </FieldLabel>
-                <DaySelect id="new-day" weekKey={weekKey} value={form.day} onChange={(day) => updateForm({ day })} />
-                {touched && form.day === null && <p className="mt-1 text-xs text-destructive">Выберите день</p>}
-              </div>
-              <div>
-                <FieldLabel htmlFor="new-planned" required>
-                  Плановое время
-                </FieldLabel>
-                <PlannedTimeSelect id="new-planned" value={form.plannedMin} onChange={(plannedMin) => updateForm({ plannedMin })} />
-              </div>
+            <div>
+              <FieldLabel htmlFor="new-day" required>
+                День выполнения
+              </FieldLabel>
+              <DaySelect id="new-day" weekKey={weekKey} value={form.day} onChange={(day) => updateForm({ day })} />
+              {touched && form.day === null && <p className="mt-1 text-xs text-destructive">Выберите день</p>}
             </div>
             <div>
-              <FieldLabel htmlFor="new-category">Категория</FieldLabel>
-              <Select value={form.category} onValueChange={(v) => updateForm({ category: v as PlanCategory })}>
-                <SelectTrigger id="new-category" className={cn("w-full", fieldClass)}>
+              <FieldLabel htmlFor="new-planned" required>
+                Плановое время (интервал)
+              </FieldLabel>
+              <IntervalSelect id="new-planned" startMin={form.startMin} plannedMin={form.plannedMin} onChange={(startMin, plannedMin) => updateForm({ startMin, plannedMin })} />
+            </div>
+            <div>
+              <FieldLabel htmlFor="new-lead">Лид или сделка</FieldLabel>
+              <Select value={form.leadName || "none"} onValueChange={(v) => updateForm({ leadName: v === "none" ? "" : v })}>
+                <SelectTrigger id="new-lead" className={cn("w-full", fieldClass)}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {planCategories.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {categoryMeta[c].label}
+                  <SelectItem value="none">Без привязки</SelectItem>
+                  {leadOptions.map((l) => (
+                    <SelectItem key={l} value={l}>
+                      {l}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-            {form.category === "leads" && (
-              <div>
-                <FieldLabel htmlFor="new-lead">Лид или сделка</FieldLabel>
-                <Select value={form.leadName || "none"} onValueChange={(v) => updateForm({ leadName: v === "none" ? "" : v })}>
-                  <SelectTrigger id="new-lead" className={cn("w-full", fieldClass)}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Без привязки</SelectItem>
-                    {leadOptions.map((l) => (
-                      <SelectItem key={l} value={l}>
-                        {l}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
             <div>
               <FieldLabel htmlFor="new-note">Примечание</FieldLabel>
               <Input id="new-note" value={form.note} onChange={(e) => updateForm({ note: e.target.value })} placeholder="Необязательно" className={fieldClass} />
@@ -336,20 +287,18 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
                     </p>
                     <p className="text-xs text-plan-muted">Источник: задача из CRM · {task.id} · {task.assigner}</p>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <FieldLabel htmlFor={`day-${id}`} required>
-                        День
-                      </FieldLabel>
-                      <DaySelect id={`day-${id}`} weekKey={weekKey} value={f.day} onChange={(day) => updateCrmForm(id, { day })} />
-                      {touched && f.day === null && <p className="mt-1 text-xs text-destructive">Выберите день</p>}
-                    </div>
-                    <div>
-                      <FieldLabel htmlFor={`time-${id}`} required>
-                        Плановое время
-                      </FieldLabel>
-                      <PlannedTimeSelect id={`time-${id}`} value={f.plannedMin} onChange={(plannedMin) => updateCrmForm(id, { plannedMin })} />
-                    </div>
+                  <div>
+                    <FieldLabel htmlFor={`day-${id}`} required>
+                      День
+                    </FieldLabel>
+                    <DaySelect id={`day-${id}`} weekKey={weekKey} value={f.day} onChange={(day) => updateCrmForm(id, { day })} />
+                    {touched && f.day === null && <p className="mt-1 text-xs text-destructive">Выберите день</p>}
+                  </div>
+                  <div>
+                    <FieldLabel htmlFor={`time-${id}`} required>
+                      Плановое время (интервал)
+                    </FieldLabel>
+                    <IntervalSelect id={`time-${id}`} startMin={f.startMin} plannedMin={f.plannedMin} onChange={(startMin, plannedMin) => updateCrmForm(id, { startMin, plannedMin })} />
                   </div>
                   <div>
                     <FieldLabel htmlFor={`exp-${id}`}>Продукт задачи</FieldLabel>
@@ -406,9 +355,7 @@ function AddPlanBody({ presetDay, weekKey, relation, entries, onClose, onSave }:
                                 ))}
                               </SelectContent>
                             </Select>
-                            <div className="w-[88px]">
-                              <PlannedTimeSelect value={s.plannedMin} onChange={(plannedMin) => setStaged((prev) => prev.map((p) => (p.tempId === s.tempId ? { ...p, plannedMin } : p)))} />
-                            </div>
+                            <IntervalSelect compact startMin={s.startMin} plannedMin={s.plannedMin} onChange={(startMin, plannedMin) => setStaged((prev) => prev.map((p) => (p.tempId === s.tempId ? { ...p, startMin, plannedMin } : p)))} />
                             <Button variant="ghost" size="icon-sm" className="size-7 text-plan-muted" aria-label={`Убрать «${s.title}»`} onClick={() => setStaged((prev) => prev.filter((p) => p.tempId !== s.tempId))}>
                               <Trash2 className="size-3.5" />
                             </Button>

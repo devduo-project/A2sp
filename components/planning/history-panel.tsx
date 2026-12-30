@@ -25,11 +25,10 @@ export function HistoryPanel({ open, store, activeWeek, onClose, onPick }: Props
     const keys = new Set<string>([store.todayKey, ...Object.keys(store.weekMeta), ...store.entries.map((e) => e.weekKey)])
     return [...keys].sort().reverse().map((key) => {
       const entries = store.entries.filter((e) => e.weekKey === key)
-      const unplanned = store.unplanned.filter((u) => u.weekKey === key)
       const meta = store.metaOf(key)
       const relation = weekRelation(key, store.todayKey)
       const status = meta.closed ? "Закрыта" : relation === "current" ? "Текущая" : relation === "future" ? (meta.state === "draft" ? "Черновик" : "Согласован") : "Ожидает закрытия"
-      return { key, totals: weekTotals(entries, unplanned), status, relation, closed: meta.closed }
+      return { key, totals: weekTotals(entries), status, relation, closed: meta.closed }
     })
   }, [store])
 

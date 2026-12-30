@@ -4,7 +4,7 @@ import { CalendarCheck, CircleCheck, Lightbulb, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DAY_NORM_MIN, actualMin, fmtDuration, fmtShort } from "@/lib/planning/calc"
 import { WEEKDAYS_SHORT } from "@/lib/planning/dates"
-import type { PlanEntry, UnplannedEntry, WeekMeta, WeekRelation } from "@/lib/planning/types"
+import type { PlanEntry, WeekMeta, WeekRelation } from "@/lib/planning/types"
 import { LoadBar } from "./plan-ui"
 
 interface Props {
@@ -12,7 +12,6 @@ interface Props {
   relation: WeekRelation
   meta: WeekMeta
   entries: PlanEntry[]
-  unplanned: UnplannedEntry[]
   todayDay: number
   unfinishedCount: number
   carriedCount: number
@@ -22,7 +21,7 @@ interface Props {
 
 const shell = "flex flex-col gap-3 rounded-2xl border border-plan-line bg-plan-primary-soft/60 p-4 shadow-sm"
 
-export function WeekSideCard({ relation, meta, entries, unplanned, todayDay, unfinishedCount, carriedCount, onFinishDay, onCloseWeek }: Props) {
+export function WeekSideCard({ relation, meta, entries, todayDay, unfinishedCount, carriedCount, onFinishDay, onCloseWeek }: Props) {
   if (meta.closed) {
     return (
       <aside className={shell} aria-label="Итоги недели">
@@ -78,7 +77,7 @@ export function WeekSideCard({ relation, meta, entries, unplanned, todayDay, unf
 
   const dayDone = meta.closedDays.includes(todayDay)
   const planned = entries.filter((e) => e.day === todayDay).reduce((s, e) => s + e.plannedMin, 0)
-  const actual = entries.filter((e) => e.day === todayDay).reduce((s, e) => s + actualMin(e), 0) + unplanned.filter((u) => u.day === todayDay).reduce((s, u) => s + u.minutes, 0)
+  const actual = entries.filter((e) => e.day === todayDay).reduce((s, e) => s + actualMin(e), 0)
   const rest = Math.max(0, planned - actual)
 
   return (

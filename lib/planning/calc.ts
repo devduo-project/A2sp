@@ -1,4 +1,4 @@
-import type { EntryStatus, PlanEntry, PlanFilters, UnplannedEntry } from "./types"
+import type { EntryStatus, PlanEntry, PlanFilters } from "./types"
 
 export const DAY_NORM_MIN = 480
 export const WEEK_NORM_MIN = DAY_NORM_MIN * 5
@@ -22,18 +22,14 @@ export function fmtShort(minutes: number) {
   return `${Number.isInteger(hours) ? hours : hours.toFixed(1).replace(".", ",")} ч`
 }
 
-export function weekTotals(entries: PlanEntry[], unplanned: UnplannedEntry[]) {
+export function weekTotals(entries: PlanEntry[]) {
   const planned = entries.reduce((sum, e) => sum + e.plannedMin, 0)
-  const actualPlanned = entries.reduce((sum, e) => sum + actualMin(e), 0)
-  const actualUnplanned = unplanned.reduce((sum, u) => sum + u.minutes, 0)
-  const actual = actualPlanned + actualUnplanned
+  const actual = entries.reduce((sum, e) => sum + actualMin(e), 0)
   const done = entries.filter((e) => e.status === "done").length
   const unfinished = entries.filter((e) => e.status === "none" || e.status === "partial")
   return {
     planned,
     actual,
-    actualPlanned,
-    actualUnplanned,
     free: Math.max(0, WEEK_NORM_MIN - Math.max(planned, actual)),
     done,
     total: entries.length,
@@ -52,7 +48,6 @@ export const statusLabels: Record<EntryStatus, string> = {
 }
 
 export function matchesEntry(entry: PlanEntry, filters: PlanFilters, query: string) {
-  if (filters.category !== "all" && entry.category !== filters.category) return false
   if (filters.source !== "all" && entry.source !== filters.source) return false
   if (filters.day !== "all" && entry.day !== Number(filters.day)) return false
   if (filters.status !== "all" && entry.status !== filters.status) return false
@@ -61,12 +56,11 @@ export function matchesEntry(entry: PlanEntry, filters: PlanFilters, query: stri
   return true
 }
 
-export function matchesUnplanned(item: UnplannedEntry, filters: PlanFilters, query: string) {
-  if (filters.category !== "all" && filters.category !== "unplanned") return false
-  if (filters.source === "crm") return false
-  if (filters.day !== "all" && item.day !== Number(filters.day)) return false
-  if (filters.status !== "all" && item.status !== filters.status) return false
-  const q = query.trim().toLowerCase()
-  if (q && !item.title.toLowerCase().includes(q)) return false
-  return true
+export const PLAN_DAY_START_MIN = 9 * 60
+
+export function fmtClock(minutes: number) {
+  const total = Math.max(0, Math.min(Math.round(minutes), 24 * 60))
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`
 }
+
+export const fmtInterval = (startMin: number, plannedMin: number) => `${fmtClock(startMin)} – ${fmtClock(startMin + plannedMin)}`

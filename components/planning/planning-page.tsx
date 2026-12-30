@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { matchesUnplanned, weekTotals } from "@/lib/planning/calc"
+import { weekTotals } from "@/lib/planning/calc"
 import { shiftWeek, weekRelation } from "@/lib/planning/dates"
 import { emptyPlanFilters, type PlanFilters } from "@/lib/planning/types"
 import { AddPlanPanel } from "./add-plan-panel"
@@ -10,9 +10,7 @@ import { EntryPanel } from "./entry-panel"
 import { FilterBar } from "./filter-bar"
 import { HistoryPanel } from "./history-panel"
 import { PlanningHeader } from "./planning-header"
-import { StatsBlock } from "./stats-block"
 import { SummaryCards } from "./summary-cards"
-import { UnplannedBlock, UnplannedPanel } from "./unplanned-block"
 import { usePlanningStore } from "./use-planning-store"
 import { WeekBoard } from "./week-board"
 import { WeekCloseDialog } from "./week-close-dialog"
@@ -29,23 +27,17 @@ export function PlanningPage() {
   const [addPanel, setAddPanel] = useState<{ open: boolean; nonce: number; day: number | null }>({ open: false, nonce: 0, day: null })
   const [historyOpen, setHistoryOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
-  const [unplannedOpen, setUnplannedOpen] = useState(true)
-  const [statsOpen, setStatsOpen] = useState(true)
-  const [unplannedPanel, setUnplannedPanel] = useState<{ open: boolean; nonce: number; editId: string | null }>({ open: false, nonce: 0, editId: null })
 
   const relation = weekRelation(weekKey, store.todayKey)
   const meta = store.metaOf(weekKey)
   const canEdit = !meta.closed || meta.editable
   const weekEntries = useMemo(() => store.entries.filter((e) => e.weekKey === weekKey), [store.entries, weekKey])
-  const weekUnplanned = useMemo(() => store.unplanned.filter((u) => u.weekKey === weekKey), [store.unplanned, weekKey])
-  const totals = weekTotals(weekEntries, weekUnplanned)
-  const visibleUnplanned = weekUnplanned.filter((u) => matchesUnplanned(u, filters, query))
+  const totals = weekTotals(weekEntries)
   const emptyFuture = relation === "future" && weekEntries.length === 0
   const carriedCount = weekEntries.filter((e) => e.status === "carried").length
 
   const shownCount = weekEntries.filter(
     (e) =>
-      (filters.category === "all" || e.category === filters.category) &&
       (filters.source === "all" || e.source === filters.source) &&
       (filters.day === "all" || e.day === Number(filters.day)) &&
       (filters.status === "all" || e.status === filters.status),
@@ -105,43 +97,20 @@ export function PlanningPage() {
           </>
         )}
 
-        <UnplannedBlock
+        <WeekSideCard
           weekKey={weekKey}
-          items={visibleUnplanned}
-          totalCount={weekUnplanned.length}
-          canEdit={canEdit && relation !== "future"}
-          open={unplannedOpen}
-          onOpenChange={setUnplannedOpen}
-          onAdd={() => setUnplannedPanel((p) => ({ open: true, nonce: p.nonce + 1, editId: null }))}
-          onEdit={(id) => setUnplannedPanel((p) => ({ open: true, nonce: p.nonce + 1, editId: id }))}
+          relation={relation}
+          meta={meta}
+          entries={weekEntries}
+          todayDay={Math.min(store.todayDay, 4)}
+          unfinishedCount={totals.unfinished.length}
+          carriedCount={carriedCount}
+          onFinishDay={() => {
+            store.finishDay(weekKey, Math.min(store.todayDay, 4))
+            toast.success("День завершён")
+          }}
+          onCloseWeek={() => setCloseOpen(true)}
         />
-
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <StatsBlock
-            weekKey={weekKey}
-            stats={store.stats}
-            canEditPlan={canEdit}
-            canEditFact={canEdit && relation !== "future"}
-            open={statsOpen}
-            onOpenChange={setStatsOpen}
-            onChange={(key, patch) => store.setStat(weekKey, key, patch)}
-          />
-          <WeekSideCard
-            weekKey={weekKey}
-            relation={relation}
-            meta={meta}
-            entries={weekEntries}
-            unplanned={weekUnplanned}
-            todayDay={Math.min(store.todayDay, 4)}
-            unfinishedCount={totals.unfinished.length}
-            carriedCount={carriedCount}
-            onFinishDay={() => {
-              store.finishDay(weekKey, Math.min(store.todayDay, 4))
-              toast.success("День завершён")
-            }}
-            onCloseWeek={() => setCloseOpen(true)}
-          />
-        </div>
       </div>
 
       <EntryPanel entryId={openEntryId} store={store} relation={relation} canEdit={canEdit} onClose={() => setOpenEntryId(null)} />
@@ -165,24 +134,10 @@ export function PlanningPage() {
           setHistoryOpen(false)
         }}
       />
-      <UnplannedPanel
-        open={unplannedPanel.open}
-        nonce={unplannedPanel.nonce}
-        editId={unplannedPanel.editId}
-        weekKey={weekKey}
-        defaultDay={relation === "current" ? Math.min(store.todayDay, 4) : 0}
-        items={weekUnplanned}
-        canEdit={canEdit}
-        onClose={() => setUnplannedPanel((p) => ({ ...p, open: false }))}
-        onCreate={(draft) => store.addUnplanned({ ...draft, weekKey })}
-        onUpdate={store.updateUnplanned}
-        onDelete={store.deleteUnplanned}
-      />
       <WeekCloseDialog
         open={closeOpen}
         weekKey={weekKey}
         totals={totals}
-        unplanned={weekUnplanned}
         onClose={() => setCloseOpen(false)}
         onConfirm={(ids) => store.closeWeek(weekKey, ids)}
       />
