@@ -81,6 +81,7 @@ export function TaskCreateDialog({
   initialContext = "lead",
   draft,
   standalone = false,
+  defaultPeople,
   onCreated,
   onLeadUpdated,
 }: {
@@ -92,6 +93,8 @@ export function TaskCreateDialog({
   draft?: LeadTaskRow
   // Opened from the «Задачи» section: `lead` is only a fallback storage lead, and the task is stored on the lead picked in the form.
   standalone?: boolean
+  // Pre-filled people for a new task, e.g. the employees selected in the calendar filter.
+  defaultPeople?: { executor: string; coExecutors: string[]; observers: string[] }
   onCreated: (id?: number) => void
   onLeadUpdated?: (lead: Lead) => void
 }) {
@@ -106,9 +109,9 @@ export function TaskCreateDialog({
     leadId: standalone ? "" : draft ? draftMeta?.leadId ?? "" : lead.id.startsWith("INT-") ? "" : lead.id,
     dealId: draftMeta?.dealId ?? "",
     dueDate: draft?.dueDate ?? "",
-    executor: draft ? draft.owner : standalone ? CURRENT_EMPLOYEE : lead.owner || "",
-    coExecutors: draftMeta?.coExecutors ?? [],
-    observers: draftMeta?.observers ?? [],
+    executor: draft ? draft.owner : standalone ? defaultPeople?.executor ?? CURRENT_EMPLOYEE : lead.owner || "",
+    coExecutors: draftMeta?.coExecutors ?? (draft ? [] : defaultPeople?.coExecutors ?? []),
+    observers: draftMeta?.observers ?? (draft ? [] : defaultPeople?.observers ?? []),
     sourceType: draftMeta?.source?.type ?? "",
     sourceId: draftMeta?.source?.id ?? NO_SOURCE,
   }))

@@ -36,6 +36,7 @@ import {
   type CalendarView,
   type Meeting,
 } from "@/lib/calendar"
+import { CURRENT_EMPLOYEE } from "@/lib/lead-details"
 import { regularRow, parseDay, type TaskRow } from "@/lib/task-list"
 import { seedSubtasks, type Subtask } from "@/lib/task-subtasks"
 import { seedComments, type TaskWorkspaceData } from "@/lib/task-workspace"
@@ -43,12 +44,12 @@ import "@/components/calendar/calendar-page.css"
 
 type QuickCreate = { day: Date; x: number; y: number }
 
-const emptyDraft = (day: Date, start = "10:00"): MeetingDraft => ({
+const emptyDraft = (day: Date, start = "10:00", participants: string[] = []): MeetingDraft => ({
   title: "",
   date: toIsoDay(day),
   start,
   end: timeOfMinutes(minutesOf(start) + 60),
-  participants: [],
+  participants,
   location: "",
   description: "",
 })
@@ -110,6 +111,15 @@ export function CalendarPage({
     : availabilityLoading || !availability ? "loading"
     : busy.length === 0 ? "empty"
     : "ready"
+
+  // A new meeting or task always includes its author, plus every employee currently selected in the filter.
+  const filteredNames = useMemo(() => activeIds.flatMap((id) => employeesById.get(id)?.fullName ?? []), [activeIds, employeesById])
+  const defaultParticipants = useMemo(() => [...new Set([CURRENT_EMPLOYEE, ...filteredNames])], [filteredNames])
+  const defaultTaskPeople = useMemo(() => {
+    if (filteredNames.length === 0) return undefined
+    const [executor, ...coExecutors] = filteredNames
+    return { executor, coExecutors, observers: filteredNames.includes(CURRENT_EMPLOYEE) ? [] : [CURRENT_EMPLOYEE] }
+  }, [filteredNames])
 
   // While employees are selected the calendar shows only their schedule: the current user's own tasks and meetings are hidden.
   const viewingEmployees = activeIds.length > 0
@@ -209,7 +219,7 @@ export function CalendarPage({
           onShowMeetings={setShowMeetings}
           onShowPlans={setShowPlans}
           onCreateTask={() => setCreateTaskOpen(true)}
-          onCreateMeeting={() => setMeetingForm(emptyDraft(selected))}
+          onCreateMeeting={() => setMeetingForm(emptyDraft(selected, "10:00", defaultParticipants))}
           people={{
             employees,
             employeesLoading,
@@ -267,7 +277,7 @@ export function CalendarPage({
               onOpenTask={openTask}
               onOpenMeeting={(meeting) => setOpenedMeetingId(meeting.id)}
               onOpenPlan={setOpenedPlan}
-              onCreateAt={(day, time) => setMeetingForm(emptyDraft(day, time))}
+              onCreateAt={(day, time) => setMeetingForm(emptyDraft(day, time, defaultParticipants))}
             />
           )}
         </div>
@@ -282,7 +292,7 @@ export function CalendarPage({
         >
           <p>{quickCreate.day.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}</p>
           <button type="button" role="menuitem" disabled={!storageLead} onClick={() => { setQuickCreate(null); setCreateTaskOpen(true) }}><ListTodo aria-hidden="true" />Задача</button>
-          <button type="button" role="menuitem" onClick={() => { setMeetingForm(emptyDraft(quickCreate.day)); setQuickCreate(null) }}><Users aria-hidden="true" />Встреча</button>
+          <button type="button" role="menuitem" onClick={() => { setMeetingForm(emptyDraft(quickCreate.day, "10:00", defaultParticipants)); setQuickCreate(null) }}><Users aria-hidden="true" />Встреча</button>
         </div>
       )}
 
@@ -295,6 +305,7 @@ export function CalendarPage({
           lead={storageLead}
           open
           standalone
+          defaultPeople={defaultTaskPeople}
           onOpenChange={(open) => { if (!open) setCreateTaskOpen(false) }}
           onLeadUpdated={onLeadUpdated}
           onCreated={() => { setShowTasks(true); void mutate() }}

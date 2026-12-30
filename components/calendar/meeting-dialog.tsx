@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { CalendarDays, ChevronDown, Clock, MapPin, Pencil, Trash2, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -19,6 +19,7 @@ export function MeetingFormDialog({ draft, onClose, onSave }: { draft: MeetingDr
   const [form, setForm] = useState<MeetingDraft>(draft)
   const [touched, setTouched] = useState(false)
   const editing = Boolean(draft.id)
+  const participantOptions = useMemo(() => [...new Set<string>([...employees, ...draft.participants])], [draft.participants])
   const patch = (value: Partial<MeetingDraft>) => setForm((current) => ({ ...current, ...value }))
 
   const titleError = form.title.trim() ? "" : "Укажите название встречи"
@@ -73,7 +74,7 @@ export function MeetingFormDialog({ draft, onClose, onSave }: { draft: MeetingDr
                 </button>
               </PopoverTrigger>
               <PopoverContent align="start" className="cal-participants-popover">
-                {employees.map((name) => (
+                {participantOptions.map((name) => (
                   <label key={name} className="cal-check-row">
                     <Checkbox checked={form.participants.includes(name)} onCheckedChange={() => toggleParticipant(name)} />
                     <span>{name}</span>
