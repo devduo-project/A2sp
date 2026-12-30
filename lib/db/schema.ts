@@ -25,6 +25,19 @@ export const leads = pgTable("leads", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 })
 
+export type DealData = { company: string; objectName: string; service: string; value: string; owner: string; city: string }
+
+// A deal is created from a lead once the basis for starting work is chosen; one lead produces at most one deal.
+export const crmDeals = pgTable("crm_deals", {
+  id: text("id").primaryKey(),
+  leadId: text("lead_id").notNull().unique(),
+  stage: text("stage").notNull(),
+  position: integer("position").notNull().default(0),
+  basis: text("basis").notNull(),
+  data: jsonb("data").$type<DealData>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const leadTasks = pgTable("lead_tasks", {
   id: serial("id").primaryKey(),
   leadId: text("lead_id").notNull(),

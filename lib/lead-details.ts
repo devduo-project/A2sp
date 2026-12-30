@@ -60,6 +60,9 @@ export type TaskMeta = {
   leadId?: string
   dealId?: string
   linkedTaskIds?: number[]
+  // System tasks are created by the CRM itself; "deal-basis" asks which basis turns the lead into a deal.
+  kind?: "deal-basis"
+  dealBasis?: string
 }
 
 export type HistoryEntry = { id: string; at: string; actor: string; text: string; from?: string; to?: string }

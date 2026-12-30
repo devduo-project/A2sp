@@ -196,7 +196,15 @@ function mergeCommunications(stored: Communication[] | undefined, input: unknown
       const endDate = typeof rawRecurrence.endDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawRecurrence.endDate) ? rawRecurrence.endDate : ""
       recurrence = { enabled: true, frequency, interval, weekdays, startDate, endDate }
     }
+    // System fields are server-owned: they are never taken from the client payload.
+    const kind = stored?.[key]?.kind
+    const dealBasis = stored?.[key]?.dealBasis
+    const convertedDealId = stored?.[key]?.dealId
+    if (kind === "deal-basis" && status === "Выполнена" && !dealBasis) throw new Error("Выберите основание для перехода в сделку")
     result[key] = {
+      ...(kind ? { kind } : {}),
+      ...(dealBasis ? { dealBasis } : {}),
+      ...(convertedDealId ? { dealId: convertedDealId } : {}),
       status,
       ...(communicationId ? { communicationId } : {}),
       ...(creatorId ? { creatorId } : {}),
