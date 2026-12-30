@@ -14,6 +14,7 @@ export function dealRecordToDeal(record: DealRecord): Deal & { basisLabel?: stri
     value: record.value,
     dates: new Date(record.createdAt).toLocaleDateString("ru-RU"),
     owner: record.owner,
+    direction: record.direction,
     basisLabel: dealBasisLabel(record.basis),
   }
 }

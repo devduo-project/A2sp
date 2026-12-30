@@ -3,7 +3,7 @@
 import { asc, eq, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { crmDeals, leadTasks, leads, type DealData } from "@/lib/db/schema"
-import { INITIAL_DEAL_STAGE, dealBasisOptions } from "@/lib/deal-stages"
+import { INITIAL_DEAL_STAGE, dealBasisOptions, normalizeDealStage } from "@/lib/deal-stages"
 import { COMPLETED_STATUS, appendHistory, historyEntry } from "@/lib/lead-details"
 import type { Lead } from "@/components/lead-card"
 
@@ -42,7 +42,7 @@ const toRecord = (row: typeof crmDeals.$inferSelect): DealRecord => ({
   ...row.data,
   id: row.id,
   leadId: row.leadId,
-  stage: row.stage,
+  stage: normalizeDealStage(row.stage),
   basis: row.basis,
   createdAt: row.createdAt.toISOString(),
 })
@@ -92,6 +92,7 @@ export async function convertTaskToDeal(taskId: number, basisId: string): Promis
         value: lead.data.value ?? "",
         owner: lead.data.owner ?? "",
         city: lead.data.city ?? "",
+        direction: lead.data.direction,
       }
       const [created] = await tx
         .insert(crmDeals)

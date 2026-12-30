@@ -25,7 +25,7 @@ export const leads = pgTable("leads", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 })
 
-export type DealData = { company: string; objectName: string; service: string; value: string; owner: string; city: string }
+export type DealData = { company: string; objectName: string; service: string; value: string; owner: string; city: string; direction?: string }
 
 // A deal is created from a lead once the basis for starting work is chosen; one lead produces at most one deal.
 export const crmDeals = pgTable("crm_deals", {
