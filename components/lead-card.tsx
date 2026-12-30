@@ -48,6 +48,8 @@ export type Lead = {
   email?: string
   emails?: string[]
   details?: LeadDetails
+  // Set once the lead was turned into a deal.
+  dealId?: string
 }
 
 type ContactRecord = { id: number; name: string; role: string; phone: string; email: string; telegram?: string; contactMethods?: ContactMethod[]; primary?: boolean; manager?: string }

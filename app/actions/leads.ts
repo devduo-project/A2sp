@@ -4,6 +4,8 @@ import { and, asc, eq, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { leads } from "@/lib/db/schema"
 import { isLeadStage, leadStages } from "@/lib/lead-stages"
+import { CONTRACT_STAGE } from "@/lib/deal-stages"
+import { withDealBasisTask } from "@/lib/deal-basis-task"
 import { seedLeads } from "@/lib/leads-seed"
 import { employees } from "@/lib/employees"
 import { appendHistory, historyEntry, type HistoryEntry } from "@/lib/lead-details"
@@ -273,12 +275,18 @@ export async function moveLead(leadId: string, stage: string, orderedIds: string
     const [row] = await tx.select().from(leads).where(eq(leads.id, leadId)).for("update")
     if (!row) throw new Error("Лид не найден")
 
-    let stageEnteredAt = row.data.stageEnteredAt ?? null
-    let details = row.data.details
-    if (row.stage !== stage) {
-      stageEnteredAt = new Date().toISOString()
-      details = appendHistory(details, [historyEntry("Изменена стадия лида", row.stage, stage)])
-      await tx
+  let stageEnteredAt = row.data.stageEnteredAt ?? null
+  let details = row.data.details
+  let dealBasisTaskId: number | null = null
+  if (row.stage !== stage) {
+  stageEnteredAt = new Date().toISOString()
+  details = appendHistory(details, [historyEntry("Изменена стадия лида", row.stage, stage)])
+  if (stage === CONTRACT_STAGE) {
+  const created = await withDealBasisTask(tx, leadId, row.data, details)
+  details = created.details
+  dealBasisTaskId = created.taskId
+  }
+  await tx
         .update(leads)
         .set({ stage, data: { ...row.data, stageEnteredAt, days: 0, details }, updatedAt: sql`now()` })
         .where(eq(leads.id, leadId))
@@ -287,6 +295,6 @@ export async function moveLead(leadId: string, stage: string, orderedIds: string
     for (const [position, id] of orderedIds.entries()) {
       await tx.update(leads).set({ position }).where(and(eq(leads.id, id), eq(leads.stage, stage)))
     }
-    return { stageEnteredAt, details }
+    return { stageEnteredAt, details, dealBasisTaskId }
   })
 }

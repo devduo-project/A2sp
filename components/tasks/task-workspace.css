@@ -113,3 +113,18 @@
 @media (prefers-reduced-motion: reduce) {
   .tw-body, .tw-collapse, .tw-progress span { transition: none; }
 }
+
+.tw-basis { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; margin-top: 4px; border: 1px solid var(--tw-line); border-radius: 14px; background: oklch(1 0 0 / .72); }
+.tw-basis-title { margin: 0; color: var(--primary); font-size: 14px; font-weight: 700; }
+.tw-basis-hint { margin: -6px 0 0; font-size: 13px; }
+.tw-basis-options { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.tw-basis-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--tw-line); border-radius: 12px; background: var(--card); cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.tw-basis-option:hover { border-color: var(--accent); }
+.tw-basis-option.is-selected { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 6%, var(--card)); }
+.tw-basis-option:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.tw-basis-option input { margin-top: 3px; accent-color: var(--primary); }
+.tw-basis-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.tw-basis-text strong { font-size: 14px; }
+.tw-basis-done { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+.tw-basis-done svg { width: 16px; height: 16px; color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .tw-basis-option { transition: none; } }

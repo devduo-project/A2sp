@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { getAllTasks, type TaskListItem } from "@/app/actions/tasks"
+import type { DealRecord } from "@/app/actions/deals"
 import type { Lead } from "@/components/lead-card"
 import { TaskCreateDialog } from "@/components/lead-detail/task-create-dialog"
 import { OccurrenceDialog } from "@/components/tasks/occurrence-dialog"
@@ -124,6 +125,7 @@ export function TasksPage({
   onOpenLead,
   onOpenDeal,
   onLeadUpdated,
+  onDealCreated,
   orgSnapshot,
   initialUnitId = null,
   onInitialUnitApplied,
@@ -139,6 +141,7 @@ export function TasksPage({
   onOpenLead: (leadId: string) => void
   onOpenDeal: (dealId: string) => void
   onLeadUpdated: (lead: Lead) => void
+  onDealCreated?: (deal: DealRecord) => void
 }) {
   const [filters, setFilters] = useState<TaskFilters>(() => ({ ...emptyTaskFilters, unitIds: initialUnitId === null ? [] : [initialUnitId] }))
   useEffect(() => {
@@ -513,6 +516,7 @@ export function TasksPage({
           onOpenTask={(id) => setOpenedKey(id)}
           onOpenChange={(open) => { if (!open) setOpenedKey(null) }}
           onOpenEntity={(entity) => { setOpenedKey(null); if (entity.kind === "lead") onOpenLead(entity.id); else onOpenDeal(entity.id) }}
+          onDealCreated={onDealCreated}
           onLocalStatusChange={openedItem.id < 0 ? (status) => setLocalStatus(`task-${openedItem.id}`, status) : undefined}
           onChanged={(lead) => {
             setStatusOverrides((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== `task-${openedItem.id}`)))

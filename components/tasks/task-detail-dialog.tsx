@@ -4,7 +4,9 @@ import { useMemo, useState } from "react"
 import { Check, Maximize2, Minimize2, Plus, Repeat, X } from "lucide-react"
 import { toast } from "sonner"
 import { updateLeadDetails } from "@/app/actions/lead-details"
+import type { DealRecord } from "@/app/actions/deals"
 import type { TaskListItem } from "@/app/actions/tasks"
+import { DealBasisPicker } from "@/components/tasks/deal-basis-picker"
 import type { Lead } from "@/components/lead-card"
 import { TaskCommentsPanel, TaskAvatar } from "@/components/tasks/task-comments-panel"
 import { ExpandSection } from "@/components/tasks/task-expand-section"
@@ -38,6 +40,7 @@ export function TaskDetailDialog({
   onOpenEntity,
   onOpenTask,
   onChanged,
+  onDealCreated,
   onLocalStatusChange,
   onToggleSubtask,
   onAddResult,
@@ -52,6 +55,7 @@ export function TaskDetailDialog({
   onOpenEntity: (entity: NonNullable<TaskListItem["entity"]>) => void
   onOpenTask: (id: number) => void
   onChanged: (lead: Lead) => void
+  onDealCreated?: (deal: DealRecord) => void
   onLocalStatusChange?: (status: string) => void
   onToggleSubtask: (subtaskId: string) => void
   onAddResult: (result: TaskResult) => void
@@ -67,9 +71,14 @@ export function TaskDetailDialog({
   const progress = subtaskProgress(subtasks)
   const hasDescription = item.description.trim().length > 0
   const attachments = meta.attachments ?? []
+  const isBasisTask = meta.kind === "deal-basis"
 
   const changeStatus = async (status: string) => {
     if (status === item.status || pending) return
+    if (isBasisTask && status === COMPLETED_STATUS) {
+      toast.info("Выберите основание для перехода в сделку", { description: "Задача завершится автоматически после выбора" })
+      return
+    }
     if (onLocalStatusChange) {
       onLocalStatusChange(status)
       return
@@ -162,6 +171,10 @@ export function TaskDetailDialog({
                 </ExpandSection>
               )}
 
+              {isBasisTask && (
+                <DealBasisPicker taskId={item.id} completedBasis={meta.dealBasis} dealId={meta.dealId} onConverted={(deal, lead) => { onChanged(lead); onDealCreated?.(deal) }} />
+              )}
+
               {hasDescription && (
                 <ExpandSection title="Описание задачи">
                   <p className="tw-text">{item.description}</p>
@@ -211,7 +224,7 @@ export function TaskDetailDialog({
             </div>
             <footer className="tw-panel-footer">
               <Button type="button" onClick={() => setResultOpen(true)}><Plus data-icon="inline-start" />Добавить результат</Button>
-              {item.status !== COMPLETED_STATUS && (
+              {item.status !== COMPLETED_STATUS && !isBasisTask && (
                 <Button type="button" variant="outline" onClick={() => void changeStatus(COMPLETED_STATUS)} disabled={pending}><Check data-icon="inline-start" />Завершить задачу</Button>
               )}
             </footer>
