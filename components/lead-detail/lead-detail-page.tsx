@@ -4,6 +4,7 @@ import { useMemo, useState, type ComponentProps } from "react"
 import useSWR from "swr"
 import { getLeadTasks, type LeadTaskRow } from "@/app/actions/lead-details"
 import { saveCompanyContactMethods, type SavedCompany } from "@/app/actions/companies"
+import type { DealRecord } from "@/app/actions/deals"
 import type { SavedContact } from "@/app/actions/lead-records"
 import type { Lead } from "@/components/lead-card"
 import { LeadDetailHeader } from "@/components/lead-detail-header"
@@ -131,8 +132,10 @@ export function LeadDetailPage({
   onLeadUpdated,
   onBack,
   onSavedContact,
+  onDealCreated,
   initialContactLinks,
 }: {
+  onDealCreated?: (deal: DealRecord) => void
   initialContactLinks?: ContactLink[]
   lead: Lead
   leads: Lead[]
@@ -178,7 +181,7 @@ export function LeadDetailPage({
       </nav>
       <div id="ld-panel" role="tabpanel" aria-labelledby={`ld-tab-${tab}`} className="ld-panel">
         {tab === "info" && <Overview key={lead.company} lead={lead} leads={leads} savedContacts={savedContacts} savedCompanies={savedCompanies} save={save} onSavedContact={onSavedContact} initialContactLinks={initialContactLinks} />}
-        {tab === "tasks" && <TasksTab lead={lead} tasks={taskList} loading={isLoading} failed={Boolean(error)} save={save} focusId={focusTask} onCreate={() => setTaskDialog({})} onOpenDraft={(draft) => setTaskDialog({ draft })} onOpenCommunication={openCommunication} />}
+        {tab === "tasks" && <TasksTab lead={lead} tasks={taskList} loading={isLoading} failed={Boolean(error)} save={save} focusId={focusTask} onCreate={() => setTaskDialog({})} onOpenDraft={(draft) => setTaskDialog({ draft })} onOpenCommunication={openCommunication} onBasisConverted={(deal, updated) => { onLeadUpdated(updated); onDealCreated?.(deal); void mutate() }} />}
         {tab === "communications" && <CommunicationsTab communications={details.communications ?? []} tasks={taskList} contactNames={contactNames} save={save} focusId={focusCommunication} onCreateTask={(communicationId) => setTaskDialog({ communicationId })} onOpenTask={openTask} />}
         {tab === "comments" && <CommentsTab comments={details.comments ?? []} save={save} />}
         {tab === "kp" && <KpVersionsTab versions={details.kpVersions ?? []} save={save} />}

@@ -8,6 +8,64 @@ import type { Lead } from "@/components/lead-card"
 import { Button } from "@/components/ui/button"
 import { dealBasisLabel, dealBasisOptions, type DealBasisId } from "@/lib/deal-stages"
 import { cn } from "@/lib/utils"
+import "@/components/tasks/basis-inline.css"
+
+// Compact checkboxes shown right in the task row/card: ticking one completes the task and turns the lead into a deal.
+export function BasisInlineChoice({
+  taskId,
+  basis,
+  dealId,
+  onConverted,
+}: {
+  taskId: number | string
+  basis?: string
+  dealId?: string
+  onConverted: (deal: DealRecord, lead: Lead) => void
+}) {
+  const name = useId()
+  const [pending, setPending] = useState<DealBasisId | null>(null)
+  const [chosen, setChosen] = useState<string | undefined>(basis)
+  const done = Boolean(chosen)
+  const numericId = typeof taskId === "number" ? taskId : Number(taskId)
+
+  const choose = async (id: DealBasisId) => {
+    if (done || pending || !Number.isInteger(numericId)) return
+    setPending(id)
+    const result = await convertTaskToDeal(numericId, id)
+    setPending(null)
+    if (!result.ok) {
+      toast.error(result.error)
+      return
+    }
+    setChosen(id)
+    toast.success("Лид переведён в сделку", { description: `${result.deal.company} · ${result.deal.id}` })
+    onConverted(result.deal, result.lead)
+  }
+
+  return (
+    <fieldset className="basis-inline" aria-labelledby={`${name}-legend`} data-done={done || undefined}>
+      <legend id={`${name}-legend`} className="basis-inline-legend">{done ? "Основание выбрано" : "Выберите основание для сделки"}</legend>
+      <div className="basis-inline-options">
+        {dealBasisOptions.map((option) => {
+          const checked = chosen === option.id || pending === option.id
+          return (
+            <label key={option.id} className={cn("basis-inline-option", checked && "is-checked")} title={option.hint}>
+              <input
+                type="checkbox"
+                name={name}
+                checked={checked}
+                disabled={done || pending !== null}
+                onChange={() => void choose(option.id)}
+              />
+              <span>{option.label}</span>
+            </label>
+          )
+        })}
+      </div>
+      {done && dealId && <span className="basis-inline-deal">Сделка {dealId}</span>}
+    </fieldset>
+  )
+}
 
 // Shown inside the system "choose the basis" task: picking an option completes the task and creates the deal.
 export function DealBasisPicker({

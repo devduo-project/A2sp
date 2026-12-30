@@ -335,6 +335,12 @@ export function TasksPage({
     toast.success(status === COMPLETED_STATUS ? "Задача завершена" : "Статус обновлён")
   }
 
+  const handleBasisConverted = (deal: DealRecord, lead: Lead) => {
+    onLeadUpdated(lead)
+    onDealCreated?.(deal)
+    void mutate()
+  }
+
   const openEntity = (row: TaskRow) => {
     if (!row.entity) return
     if (row.entity.kind === "lead") onOpenLead(row.entity.id)
@@ -398,6 +404,7 @@ export function TasksPage({
           onCancelEdit={() => setEditingKey(null)}
           onToggleSubtask={toggleSubtask}
           onOpenEntity={openEntity}
+          onBasisConverted={handleBasisConverted}
           onMove={(row, status) => setLocalStatus(row.key, status)}
         />
       )}
@@ -446,6 +453,7 @@ export function TasksPage({
                       actions={listActions}
                       onSaveTitle={saveTitle}
                       onCancelEdit={() => setEditingKey(null)}
+                      onBasisConverted={handleBasisConverted}
                       expanded={expandedSeries.includes(row.key)}
                       onToggleSeries={() => setExpandedSeries((current) => (current.includes(row.key) ? current.filter((key) => key !== row.key) : [...current, row.key]))}
                     />
