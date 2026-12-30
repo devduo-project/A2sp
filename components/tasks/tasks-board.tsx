@@ -2,6 +2,9 @@
 
 import { useState, type DragEvent } from "react"
 import { Check, ChevronDown, Pause, Play, Repeat, Send, type LucideIcon } from "lucide-react"
+import type { DealRecord } from "@/app/actions/deals"
+import type { Lead } from "@/components/lead-card"
+import { BasisInlineChoice } from "@/components/tasks/deal-basis-picker"
 import { TaskActionsMenu, TitleEditor, type TaskRowActions } from "@/components/tasks/task-title-cell"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { taskContexts, taskStatusLabel } from "@/lib/lead-details"
@@ -35,6 +38,7 @@ type BoardHandlers = {
   onCancelEdit: () => void
   onToggleSubtask: (key: string, subtaskId: string) => void
   onOpenEntity: (row: TaskRow) => void
+  onBasisConverted?: (deal: DealRecord, lead: Lead) => void
   onAdvance: (row: TaskRow) => void
   onDragStart: (key: string) => void
   onDragEnd: () => void
@@ -204,6 +208,10 @@ function BoardCard({ row, handlers, dragging, arriving }: { row: TaskRow; handle
           </button>
         )}
       </div>
+
+      {row.basisTask && handlers.onBasisConverted && (
+        <BasisInlineChoice key={row.key} taskId={row.id} basis={row.basisTask.basis} dealId={row.basisTask.dealId} onConverted={handlers.onBasisConverted} />
+      )}
 
       {subtasks.length > 0 && (
         <SubtaskSection taskKey={row.key} subtasks={subtasks} onToggle={(subtaskId) => handlers.onToggleSubtask(row.key, subtaskId)} />

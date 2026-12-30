@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Archive, ArchiveRestore, Check, CheckCircle2, ChevronRight, Copy, Link2, ListChecks, MoreVertical, Pencil, X } from "lucide-react"
+import type { DealRecord } from "@/app/actions/deals"
+import type { Lead } from "@/components/lead-card"
+import { BasisInlineChoice } from "@/components/tasks/deal-basis-picker"
 import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
@@ -137,7 +140,9 @@ export function TaskTitleCell({
   onCancelEdit,
   expanded,
   onToggleSeries,
+  onBasisConverted,
 }: {
+  onBasisConverted?: (deal: DealRecord, lead: Lead) => void
   row: TaskRow
   editing: boolean
   subtasks: { done: number; total: number }
@@ -189,6 +194,9 @@ export function TaskTitleCell({
           <time className="tasks-created-at" dateTime={row.createdAt} title="Дата постановки задачи" suppressHydrationWarning>
             {createdLabel}
           </time>
+        )}
+        {row.basisTask && onBasisConverted && (
+          <BasisInlineChoice key={row.key} taskId={row.id} basis={row.basisTask.basis} dealId={row.basisTask.dealId} onConverted={onBasisConverted} />
         )}
         {subtasks.total > 0 && (
           <span className="tasks-subtask-count" title="Выполнено подзадач">

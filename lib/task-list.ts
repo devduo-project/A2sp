@@ -21,6 +21,8 @@ export type TaskRow = {
   context: TaskContext
   entity: TaskListItem["entity"]
   recurrence: TaskRecurrence | null
+  // System "choose the basis" task: the basis is picked right in the task card and completes it.
+  basisTask?: { basis?: string; dealId?: string }
   // Recurring series only: derived from its current occurrence (see lib/task-occurrences).
   series?: { count: number; status: string; deadline: string; scheduleLabel: string }
   // Calendar only: the day this chip stands for, and the series' own day matcher once its schedule was edited.
@@ -104,6 +106,7 @@ export function regularRow(item: TaskListItem): TaskRow {
     context: item.context,
     entity: item.entity,
     recurrence,
+    ...(item.meta.kind === "deal-basis" ? { basisTask: { basis: item.meta.dealBasis, dealId: item.meta.dealId } } : {}),
   }
 }
 

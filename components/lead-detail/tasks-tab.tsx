@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { Link2, Plus } from "lucide-react"
 import type { LeadTaskRow } from "@/app/actions/lead-details"
+import type { DealRecord } from "@/app/actions/deals"
+import { BasisInlineChoice } from "@/components/tasks/deal-basis-picker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -20,7 +22,9 @@ export function TasksTab({
   onCreate,
   onOpenDraft,
   onOpenCommunication,
+  onBasisConverted,
 }: {
+  onBasisConverted?: (deal: DealRecord, lead: Lead) => void
   lead: Lead
   tasks: LeadTaskRow[]
   loading: boolean
@@ -73,6 +77,9 @@ export function TasksTab({
                         ? <button type="button" className="ld-link ld-draft-link" onClick={() => onOpenDraft(task)}><strong>{task.title || "Без названия"}</strong></button>
                         : <strong>{task.title}</strong>}
                       {task.description && <p className="ld-muted">{task.description}</p>}
+                      {meta?.kind === "deal-basis" && onBasisConverted && (
+                        <BasisInlineChoice key={task.id} taskId={task.id} basis={meta.dealBasis} dealId={meta.dealId} onConverted={onBasisConverted} />
+                      )}
                       <div className="ld-task-tags">
                                     {source && <button type="button" className="ld-link" onClick={() => onOpenCommunication(source.id)}><Link2 aria-hidden="true" />Коммуникация: {source.subject}</button>}
                         {sourceTask && <span className="ld-task-meta-label"><Link2 aria-hidden="true" />Основание: {sourceTask.title}</span>}
