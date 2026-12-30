@@ -21,58 +21,31 @@ export type PlanSlot = {
 export const PLAN_DAY_START = 9 * 60
 const PLAN_DAY_END = 24 * 60
 
-type Interval = { start: number; end: number }
-
-// Earliest start at or after `from` where `duration` fits between the busy intervals.
-function firstFreeStart(from: number, duration: number, busy: Interval[]) {
-  let start = from
-  for (const block of busy) {
-    if (block.end <= start) continue
-    if (block.start >= start + duration) break
-    start = block.end
-  }
-  return start
-}
-
 /**
- * Books a calendar slot for every planned task: the task's day gives the date, its planned minutes give the length.
- * Tasks of one day are stacked from the start of the work day in plan order and flow around meetings that are already booked.
+ * Books a calendar slot for every planned task: the task's day gives the date,
+ * the interval chosen in the plan gives the start and the end of the slot.
  */
-export function planSlots(entries: PlanEntry[], meetings: Meeting[], draftWeeks: ReadonlySet<string> = new Set()): PlanSlot[] {
-  const byDate = new Map<string, PlanEntry[]>()
+export function planSlots(entries: PlanEntry[], _meetings: Meeting[], draftWeeks: ReadonlySet<string> = new Set()): PlanSlot[] {
+  const slots: PlanSlot[] = []
   for (const entry of entries) {
     if (entry.status === "carried" || entry.plannedMin <= 0) continue
     const date = toIsoDay(addDays(parseKey(entry.weekKey), entry.day))
-    byDate.set(date, [...(byDate.get(date) ?? []), entry])
-  }
-
-  const slots: PlanSlot[] = []
-  for (const [date, dayEntries] of byDate) {
-    const busy: Interval[] = meetings
-      .filter((meeting) => meeting.date === date)
-      .map((meeting) => ({ start: minutesOf(meeting.start), end: Math.max(minutesOf(meeting.end), minutesOf(meeting.start) + 15) }))
-      .sort((a, b) => a.start - b.start)
-
-    let cursor = PLAN_DAY_START
-    for (const entry of dayEntries) {
-      const duration = Math.min(entry.plannedMin, PLAN_DAY_END - 1)
-      const start = Math.min(firstFreeStart(cursor, duration, busy), PLAN_DAY_END - duration)
-      const end = start + duration
-      cursor = end
-      slots.push({
-        id: `plan-${entry.id}`,
-        entryId: entry.id,
-        title: entry.title,
-        date,
-        start: timeOfMinutes(start),
-        end: end >= PLAN_DAY_END ? "23:59" : timeOfMinutes(end),
-        plannedMin: entry.plannedMin,
-        category: entry.category,
-        leadName: entry.leadName,
-        done: entry.status === "done",
-        draft: draftWeeks.has(entry.weekKey),
-      })
-    }
+    const duration = Math.min(entry.plannedMin, PLAN_DAY_END - 1)
+    const start = Math.min(Math.max(entry.startMin ?? PLAN_DAY_START, 0), PLAN_DAY_END - duration)
+    const end = start + duration
+    slots.push({
+      id: `plan-${entry.id}`,
+      entryId: entry.id,
+      title: entry.title,
+      date,
+      start: timeOfMinutes(start),
+      end: end >= PLAN_DAY_END ? "23:59" : timeOfMinutes(end),
+      plannedMin: entry.plannedMin,
+      category: entry.category,
+      leadName: entry.leadName,
+      done: entry.status === "done",
+      draft: draftWeeks.has(entry.weekKey),
+    })
   }
   return slots
 }

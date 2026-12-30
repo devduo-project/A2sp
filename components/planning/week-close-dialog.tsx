@@ -7,13 +7,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { actualMin, fmtDuration, fmtShort, statusLabels } from "@/lib/planning/calc"
 import { formatWeekRange } from "@/lib/planning/dates"
-import type { PlanEntry, UnplannedEntry } from "@/lib/planning/types"
+import type { PlanEntry } from "@/lib/planning/types"
 
 interface Props {
   open: boolean
   weekKey: string
-  totals: { planned: number; actual: number; done: number; total: number; actualUnplanned: number; unfinished: PlanEntry[] }
-  unplanned: UnplannedEntry[]
+  totals: { planned: number; actual: number; done: number; total: number; unfinished: PlanEntry[] }
   onClose: () => void
   onConfirm: (carryIds: string[]) => void
 }
@@ -28,7 +27,7 @@ export function WeekCloseDialog(props: Props) {
   )
 }
 
-function CloseBody({ weekKey, totals, unplanned, onClose, onConfirm }: Props) {
+function CloseBody({ weekKey, totals, onClose, onConfirm }: Props) {
   const [selected, setSelected] = useState<string[]>(() => totals.unfinished.map((e) => e.id))
   const toggle = (id: string, value: boolean) => setSelected((prev) => (value ? [...prev, id] : prev.filter((x) => x !== id)))
 
@@ -43,7 +42,6 @@ function CloseBody({ weekKey, totals, unplanned, onClose, onConfirm }: Props) {
     ["Фактическое время", fmtDuration(totals.actual)],
     ["Выполнено записей", `${totals.done} из ${totals.total}`],
     ["Незавершённых записей", String(totals.unfinished.length)],
-    ["Незапланированная работа", unplanned.length > 0 ? `${unplanned.length} · ${fmtDuration(totals.actualUnplanned)}` : "нет"],
   ]
 
   return (

@@ -7,17 +7,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { actualMin, fmtDuration, fmtShort } from "@/lib/planning/calc"
-import { categoryMeta, planCategories } from "@/lib/planning/categories"
 import { dayLong } from "@/lib/planning/dates"
 import { newId } from "@/lib/planning/demo"
-import type { EntryStatus, PlanCategory, PlanEntry, TimeLog, WeekRelation } from "@/lib/planning/types"
+import type { EntryStatus, PlanEntry, TimeLog, WeekRelation } from "@/lib/planning/types"
 import { cn } from "@/lib/utils"
-import { CategoryChip, DaySelect, DurationInput, FieldLabel, PlannedTimeSelect, StatusMark, fieldClass } from "./plan-ui"
+import { DaySelect, DurationInput, FieldLabel, IntervalSelect, StatusMark, fieldClass } from "./plan-ui"
 import type { PlanningStore } from "./use-planning-store"
 
 interface Props {
@@ -62,8 +60,8 @@ function EntryPanelBody({ entry, store, relation, canEdit, onClose }: Omit<Props
   const resultEditable = editable && relation !== "future"
 
   const [title, setTitle] = useState(entry.title)
-  const [category, setCategory] = useState<PlanCategory>(entry.category)
   const [day, setDay] = useState(entry.day)
+  const [startMin, setStartMin] = useState(entry.startMin)
   const [plannedMin, setPlannedMin] = useState(entry.plannedMin)
   const [expected, setExpected] = useState(entry.expected)
   const [note, setNote] = useState(entry.note)
@@ -80,7 +78,7 @@ function EntryPanelBody({ entry, store, relation, canEdit, onClose }: Omit<Props
   const savePlan = () => {
     setTouched(true)
     if (titleInvalid || plannedMin <= 0) return
-    store.updateEntry(entry.id, { title: isCrm ? entry.title : title.trim(), category: isCrm ? entry.category : category, day, plannedMin, expected, note })
+    store.updateEntry(entry.id, { title: isCrm ? entry.title : title.trim(), day, startMin, plannedMin, expected, note })
     toast.success("Запись обновлена")
     onClose()
   }
@@ -115,7 +113,6 @@ function EntryPanelBody({ entry, store, relation, canEdit, onClose }: Omit<Props
         </div>
         <SheetTitle className="text-lg font-bold leading-snug text-plan-ink text-pretty">{entry.title}</SheetTitle>
         <div className="flex flex-wrap items-center gap-1.5">
-          <CategoryChip category={entry.category} />
           {isCrm && (
             <span className="inline-flex items-center gap-1 rounded-md bg-plan-primary-soft px-1.5 py-0.5 text-xs font-medium text-plan-primary">
               <UserCheck className="size-3" aria-hidden="true" />
@@ -169,37 +166,26 @@ function EntryPanelBody({ entry, store, relation, canEdit, onClose }: Omit<Props
               </div>
             )}
 
-            {!isCrm && (
-              <div>
-                <FieldLabel htmlFor="entry-category">Категория</FieldLabel>
-                <Select value={category} onValueChange={(v) => setCategory(v as PlanCategory)} disabled={!editable}>
-                  <SelectTrigger id="entry-category" className={cn("w-full", fieldClass)}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {planCategories.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {categoryMeta[c].label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <FieldLabel htmlFor="entry-day" required>
-                  День
-                </FieldLabel>
-                <DaySelect id="entry-day" weekKey={entry.weekKey} value={day} onChange={setDay} disabled={!editable} />
-              </div>
-              <div>
-                <FieldLabel htmlFor="entry-planned" required>
-                  Плановое время
-                </FieldLabel>
-                <PlannedTimeSelect id="entry-planned" value={plannedMin} onChange={setPlannedMin} disabled={!editable} />
-              </div>
+            <div>
+              <FieldLabel htmlFor="entry-day" required>
+                День
+              </FieldLabel>
+              <DaySelect id="entry-day" weekKey={entry.weekKey} value={day} onChange={setDay} disabled={!editable} />
+            </div>
+            <div>
+              <FieldLabel htmlFor="entry-planned" required>
+                Плановое время (интервал)
+              </FieldLabel>
+              <IntervalSelect
+                id="entry-planned"
+                startMin={startMin}
+                plannedMin={plannedMin}
+                onChange={(nextStart, nextPlanned) => {
+                  setStartMin(nextStart)
+                  setPlannedMin(nextPlanned)
+                }}
+                disabled={!editable}
+              />
             </div>
 
             <div>

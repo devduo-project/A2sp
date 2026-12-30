@@ -3,7 +3,6 @@
 import { Filter, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { allCategories, categoryMeta } from "@/lib/planning/categories"
 import { statusLabels } from "@/lib/planning/calc"
 import { WEEKDAYS } from "@/lib/planning/dates"
 import { emptyPlanFilters, type PlanFilters } from "@/lib/planning/types"
@@ -30,14 +29,6 @@ export function FilterBar({ filters, onChange, shown, total }: { filters: PlanFi
         <Filter className="size-4 text-plan-muted" aria-hidden="true" />
         Фильтр задач:
       </span>
-      <FilterSelect label="Категория" value={filters.category} onChange={(v) => set("category", v as PlanFilters["category"])} active={filters.category !== "all"}>
-        <SelectItem value="all">Все категории</SelectItem>
-        {allCategories.map((c) => (
-          <SelectItem key={c} value={c}>
-            {categoryMeta[c].label}
-          </SelectItem>
-        ))}
-      </FilterSelect>
       <FilterSelect label="Источник" value={filters.source} onChange={(v) => set("source", v as PlanFilters["source"])} active={filters.source !== "all"}>
         <SelectItem value="all">Все записи</SelectItem>
         <SelectItem value="crm">Задачи из CRM</SelectItem>

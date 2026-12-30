@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils"
 interface Totals {
   planned: number
   actual: number
-  actualUnplanned: number
   free: number
   done: number
   total: number
@@ -42,7 +41,6 @@ export function SummaryCards({ totals }: { totals: Totals }) {
         label="Фактически"
         value={fmtDuration(totals.actual)}
         badge={percent !== null ? `${percent}%` : undefined}
-        hint={totals.actualUnplanned > 0 ? `в т. ч. незапланированная ${fmtDuration(totals.actualUnplanned)}` : undefined}
       />
       <Card icon={Coffee} tone="bg-plan-learning text-plan-learning-fg" label="Свободно" value={fmtDuration(totals.free)} hint="с учётом рабочего графика" />
       <Card icon={ListChecks} tone="bg-plan-leads text-plan-leads-fg" label="Выполнено" value={`${totals.done} из ${totals.total}`} hint="записей недели" />

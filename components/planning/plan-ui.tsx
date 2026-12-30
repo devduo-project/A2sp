@@ -5,7 +5,7 @@ import { Check, CornerUpRight } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { categoryMeta } from "@/lib/planning/categories"
-import { fmtDuration, statusLabels } from "@/lib/planning/calc"
+import { fmtClock, statusLabels } from "@/lib/planning/calc"
 import { WEEKDAYS, dayShortDate } from "@/lib/planning/dates"
 import type { Category, EntryStatus } from "@/lib/planning/types"
 import { cn } from "@/lib/utils"
@@ -63,24 +63,72 @@ export function LoadBar({ value, max, className }: { value: number; max: number;
   )
 }
 
-export function PlannedTimeSelect({ value, onChange, disabled, id }: { value: number; onChange: (minutes: number) => void; disabled?: boolean; id?: string }) {
-  const options = useMemo(() => {
-    const list = Array.from({ length: 20 }, (_, i) => (i + 1) * 30)
-    return list.includes(value) || value <= 0 ? list : [...list, value].sort((a, b) => a - b)
-  }, [value])
+const SLOT_STEP = 30
+const FIRST_SLOT = 6 * 60
+const LAST_SLOT = 24 * 60
+
+const withValue = (list: number[], value: number) => (list.includes(value) ? list : [...list, value].sort((a, b) => a - b))
+
+export function IntervalSelect({
+  startMin,
+  plannedMin,
+  onChange,
+  disabled,
+  id,
+  compact,
+}: {
+  startMin: number
+  plannedMin: number
+  onChange: (startMin: number, plannedMin: number) => void
+  disabled?: boolean
+  id?: string
+  compact?: boolean
+}) {
+  const endMin = startMin + plannedMin
+  const starts = useMemo(() => withValue(Array.from({ length: (LAST_SLOT - FIRST_SLOT) / SLOT_STEP }, (_, i) => FIRST_SLOT + i * SLOT_STEP), startMin), [startMin])
+  const ends = useMemo(() => {
+    const list: number[] = []
+    for (let m = startMin + SLOT_STEP; m <= LAST_SLOT; m += SLOT_STEP) list.push(m)
+    return withValue(list, endMin)
+  }, [startMin, endMin])
+
+  const changeStart = (value: string) => {
+    const nextStart = Number(value)
+    const nextEnd = Math.min(nextStart + plannedMin, LAST_SLOT)
+    onChange(nextStart, Math.max(nextEnd - nextStart, SLOT_STEP))
+  }
+  const triggerClass = compact ? "h-7 px-2 text-xs border-plan-line bg-plan-card text-plan-ink shadow-none" : cn("w-full", fieldClass)
+
   return (
-    <Select value={value > 0 ? String(value) : ""} onValueChange={(v) => onChange(Number(v))} disabled={disabled}>
-      <SelectTrigger id={id} className={cn("w-full", fieldClass)} aria-label="Плановое время">
-        <SelectValue placeholder="Выберите время" />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((m) => (
-          <SelectItem key={m} value={String(m)}>
-            {fmtDuration(m)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <div className={cn("flex items-center", compact ? "gap-1" : "gap-2")} role="group" aria-label="Плановое время">
+      <Select value={String(startMin)} onValueChange={changeStart} disabled={disabled}>
+        <SelectTrigger id={id} size={compact ? "sm" : undefined} className={triggerClass} aria-label="Начало интервала">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-64">
+          {starts.map((m) => (
+            <SelectItem key={m} value={String(m)}>
+              {fmtClock(m)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <span className="text-plan-muted" aria-hidden="true">
+        –
+      </span>
+      <Select value={String(endMin)} onValueChange={(v) => onChange(startMin, Number(v) - startMin)} disabled={disabled}>
+        <SelectTrigger size={compact ? "sm" : undefined} className={triggerClass} aria-label="Конец интервала">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-64">
+          {ends.map((m) => (
+            <SelectItem key={m} value={String(m)}>
+              {fmtClock(m)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }
 

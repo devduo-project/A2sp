@@ -1,5 +1,5 @@
-export type Category = "metrics" | "leads" | "regular" | "learning" | "unplanned"
-export type PlanCategory = Exclude<Category, "unplanned">
+export type PlanCategory = "regular"
+export type Category = PlanCategory
 export type EntryStatus = "none" | "done" | "partial" | "carried"
 export type EntrySource = "crm" | "own"
 export type WeekRelation = "past" | "current" | "future"
@@ -22,6 +22,8 @@ export interface PlanEntry {
   assigner?: string
   expected: string
   note: string
+  // Planned interval: start in minutes from midnight, plannedMin is its length.
+  startMin: number
   plannedMin: number
   priorActualMin: number
   timeLogs: TimeLog[]
@@ -37,28 +39,11 @@ export type NewEntryInput = Omit<
   "id" | "weekKey" | "priorActualMin" | "timeLogs" | "status" | "resultText" | "comment" | "carriedFromId" | "carriedToId"
 >
 
-export interface UnplannedEntry {
-  id: string
-  weekKey: string
-  day: number
-  title: string
-  minutes: number
-  status: Exclude<EntryStatus, "carried">
-  resultText: string
-  comment: string
-}
-
 export interface WeekMeta {
   state: "draft" | "approved"
   closed: boolean
   editable: boolean
   closedDays: number[]
-}
-
-export interface StatCell {
-  plan: number | null
-  fact: number | null
-  note: string
 }
 
 export interface CrmTask {
@@ -71,17 +56,14 @@ export interface CrmTask {
 }
 
 export interface PlanFilters {
-  category: Category | "all"
   source: EntrySource | "all"
   day: string
   status: EntryStatus | "all"
 }
 
-export const emptyPlanFilters: PlanFilters = { category: "all", source: "all", day: "all", status: "all" }
+export const emptyPlanFilters: PlanFilters = { source: "all", day: "all", status: "all" }
 
 export interface PlanningState {
   entries: PlanEntry[]
-  unplanned: UnplannedEntry[]
   weekMeta: Record<string, WeekMeta>
-  stats: Record<string, Record<string, StatCell>>
 }

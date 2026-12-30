@@ -4,9 +4,7 @@ import { useSyncExternalStore } from "react"
 import { actualMin } from "@/lib/planning/calc"
 import { newId, buildSeed } from "@/lib/planning/demo"
 import { shiftWeek, todayDayIndex, weekKeyOf } from "@/lib/planning/dates"
-import type { NewEntryInput, PlanEntry, PlanningState, StatCell, UnplannedEntry, WeekMeta } from "@/lib/planning/types"
-
-type UnplannedDraft = Omit<UnplannedEntry, "id">
+import type { NewEntryInput, PlanEntry, PlanningState, WeekMeta } from "@/lib/planning/types"
 
 // One module-level store: «Планирование» and «Календарь» read the same plan, and it survives switching sections.
 let shared: { today: { key: string; day: number }; state: PlanningState } | null = null
@@ -125,22 +123,6 @@ export function usePlanningStore() {
   const setWeekState = (weekKey: string, value: WeekMeta["state"]) =>
     setState((prev) => ({ ...prev, weekMeta: withMeta(prev, weekKey, { state: value }) }))
 
-  const addUnplanned = (draft: UnplannedDraft) =>
-    setState((prev) => ({ ...prev, unplanned: [...prev.unplanned, { ...draft, id: newId("u") }] }))
-
-  const updateUnplanned = (id: string, patch: Partial<UnplannedDraft>) =>
-    setState((prev) => ({ ...prev, unplanned: prev.unplanned.map((u) => (u.id === id ? { ...u, ...patch } : u)) }))
-
-  const deleteUnplanned = (id: string) =>
-    setState((prev) => ({ ...prev, unplanned: prev.unplanned.filter((u) => u.id !== id) }))
-
-  const setStat = (weekKey: string, key: string, patch: Partial<StatCell>) =>
-    setState((prev) => {
-      const week = prev.stats[weekKey] ?? {}
-      const cell = week[key] ?? { plan: null, fact: null, note: "" }
-      return { ...prev, stats: { ...prev.stats, [weekKey]: { ...week, [key]: { ...cell, ...patch } } } }
-    })
-
   return {
     ...state,
     todayKey: today.key,
@@ -153,10 +135,6 @@ export function usePlanningStore() {
     closeWeek,
     finishDay,
     setWeekState,
-    addUnplanned,
-    updateUnplanned,
-    deleteUnplanned,
-    setStat,
   }
 }
 
